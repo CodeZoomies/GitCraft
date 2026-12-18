@@ -12,7 +12,7 @@ namespace GitCraft.Services;
 /// Expected git failures are returned as <see cref="GitOperationResult"/> or empty collections;
 /// only an unusable git installation may throw.
 /// </summary>
-public sealed class GitService : IGitService
+public sealed partial class GitService : IGitService
 {
     private const int DefaultMaxCommits = 200;
     private const int MaxUntrackedBytes = 2 * 1024 * 1024;
@@ -122,7 +122,12 @@ public sealed class GitService : IGitService
         return root.Length == 0 ? null : NormalizeRootPath(root);
     }
 
-    public async Task<RepositoryInfo> GetRepositoryInfoAsync(string root, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The pre-porcelain-v2 way of reading <see cref="RepositoryInfo"/>: separate probes for HEAD,
+    /// branch, upstream and conflicts. Only used when <c>git status</c> itself fails, so the
+    /// header bar still shows the branch.
+    /// </summary>
+    private async Task<RepositoryInfo> GetRepositoryInfoFromProbesAsync(string root, CancellationToken cancellationToken = default)
     {
         if (GetWorkingDirectory(root) is null)
         {
@@ -260,27 +265,6 @@ public sealed class GitService : IGitService
         };
     }
 
-    public async Task<IReadOnlyList<ChangeEntry>> GetChangesAsync(string root, CancellationToken cancellationToken = default)
-    {
-        if (GetWorkingDirectory(root) is null)
-        {
-            return Array.Empty<ChangeEntry>();
-        }
-
-        var result = await RunAsync(
-                root,
-                new[] { "status", "--porcelain=v1", "-z", "--untracked-files=all" },
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!result.Succeeded)
-        {
-            return Array.Empty<ChangeEntry>();
-        }
-
-        return ParseStatus(result.StdOut);
-    }
-
     public async Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(string root, CancellationToken cancellationToken = default)
     {
         if (GetWorkingDirectory(root) is null)
@@ -291,10 +275,14 @@ public sealed class GitService : IGitService
         const string format =
             "%(refname)%09%(refname:short)%09%(objectname)%09%(objectname:short)%09%(upstream:short)%09%(HEAD)%09%(symref)%09%(upstream:track)";
 
+        // Untranslated, because %(upstream:track) is parsed below: it already carries each local
+        // branch's ahead/behind counts ("[ahead 2, behind 5]") and "[gone]", so no per-branch
+        // rev-list is needed.
         var result = await RunAsync(
                 root,
                 new[] { "for-each-ref", "--format=" + format, "refs/heads", "refs/remotes" },
-                cancellationToken)
+                cancellationToken,
+                environment: UntranslatedEnvironment)
             .ConfigureAwait(false);
 
         if (!result.Succeeded)
@@ -342,6 +330,7 @@ public sealed class GitService : IGitService
             var headField = Field(fields, 5);
             var upstreamTrack = Field(fields, 7);
             var isCurrent = headField == "*";
+            var (aheadCount, behindCount) = ParseTrackCounts(upstreamTrack);
 
             string? remoteName = null;
             if (isRemote)
@@ -364,7 +353,9 @@ public sealed class GitService : IGitService
                 IsHead = isCurrent,
                 Upstream = upstreamField.Length == 0 ? null : upstreamField,
                 IsUpstreamGone = isLocal && upstreamTrack.Contains("gone", StringComparison.OrdinalIgnoreCase),
-                RemoteName = remoteName
+                RemoteName = remoteName,
+                Ahead = isLocal ? aheadCount : 0,
+                Behind = isLocal ? behindCount : 0
             });
         }
 
@@ -378,20 +369,21 @@ public sealed class GitService : IGitService
             return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
         });
 
+        // Merged flags are independent of parentage; the reflog pass must follow the graph pass
+        // because its exact answers override the heuristic ones.
+        var hygieneTask = ApplyBranchHygieneAsync(root, branches, cancellationToken);
         await AssignBranchParentsAsync(root, branches, cancellationToken).ConfigureAwait(false);
         await ApplyReflogParentsAsync(root, branches, cancellationToken).ConfigureAwait(false);
-        await ApplyBranchHygieneAsync(root, branches, cancellationToken).ConfigureAwait(false);
+        await hygieneTask.ConfigureAwait(false);
 
         return branches;
     }
 
     /// <summary>
-    /// Fills the branch-hygiene fields the sidebar shows: which local branches are already
-    /// merged into the current HEAD (<c>git branch --merged HEAD</c>, one call) and each local
-    /// branch's ahead/behind counts against its upstream
-    /// (<c>git rev-list --left-right --count &lt;upstream&gt;...&lt;branch&gt;</c>, locals only so
-    /// the cost stays proportional to the local branch count). Failures degrade to the defaults
-    /// (not merged, 0/0) — the branch list itself must never fail over hygiene data.
+    /// Fills the "merged" pill: which local branches are already merged into the current HEAD
+    /// (<c>git branch --merged HEAD</c>, one call). Ahead/behind counts come from the branch
+    /// listing's <c>%(upstream:track)</c>. Failures degrade to "not merged" — the branch list
+    /// itself must never fail over hygiene data.
     /// </summary>
     private async Task ApplyBranchHygieneAsync(
         string root,
@@ -420,34 +412,6 @@ public sealed class GitService : IGitService
                 }
             }
         }
-
-        var tracked = locals
-            .Where(b => !string.IsNullOrWhiteSpace(b.Upstream)
-                        && !b.IsUpstreamGone
-                        && !b.Upstream!.StartsWith("-", StringComparison.Ordinal)
-                        && !b.Name.StartsWith("-", StringComparison.Ordinal))
-            .ToList();
-        if (tracked.Count == 0)
-        {
-            return;
-        }
-
-        await Task.WhenAll(tracked.Select(async branch =>
-        {
-            // The full ref name on the branch side avoids resolving a same-named tag instead.
-            var revs = branch.Upstream + "..." + (branch.FullName.Length > 0 ? branch.FullName : branch.Name);
-            var counts = await RunAsync(
-                    root,
-                    new[] { "rev-list", "--left-right", "--count", revs },
-                    cancellationToken)
-                .ConfigureAwait(false);
-            if (counts.Succeeded
-                && TryParseLeftRightCounts(counts.StdOut, out var behind, out var ahead))
-            {
-                branch.Behind = behind;
-                branch.Ahead = ahead;
-            }
-        })).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -474,22 +438,6 @@ public sealed class GitService : IGitService
         }
 
         return names;
-    }
-
-    /// <summary>
-    /// Parses <c>git rev-list --left-right --count A...B</c> output ("&lt;A-only&gt; &lt;B-only&gt;")
-    /// into behind (A-only) and ahead (B-only) counts.
-    /// </summary>
-    private static bool TryParseLeftRightCounts(string output, out int behind, out int ahead)
-    {
-        behind = 0;
-        ahead = 0;
-        var parts = output.Trim().Split(
-            new[] { ' ', '\t', '\r', '\n' },
-            StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length >= 2
-               && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out behind)
-               && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out ahead);
     }
 
     public async Task<IReadOnlyList<StashEntry>> GetStashesAsync(
@@ -706,17 +654,9 @@ public sealed class GitService : IGitService
             return;
         }
 
-        var gitDirResult = await RunAsync(
-                root,
-                new[] { "rev-parse", "--absolute-git-dir" },
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (!gitDirResult.Succeeded)
-        {
-            return;
-        }
-
-        var gitDir = gitDirResult.StdOut.Trim();
+        // Branch reflogs live in the common directory, which linked worktrees share.
+        var paths = await GetRepositoryPathsAsync(root, cancellationToken).ConfigureAwait(false);
+        var gitDir = paths?.CommonDir ?? string.Empty;
         if (gitDir.Length == 0 || !Directory.Exists(gitDir))
         {
             return;
@@ -810,12 +750,17 @@ public sealed class GitService : IGitService
         }
 
         // One process gives us the whole (bounded) commit graph. The cap keeps this fast on
-        // very large repositories; branches older than the cap simply become roots.
+        // very large repositories; branches older than the cap simply become roots. The tips go
+        // through stdin: hundreds of branches on the command line overflow Windows' 32K limit.
         const int maxCommits = 20_000;
-        var arguments = new List<string> { "rev-list", "--parents", "--max-count=" + maxCommits };
-        arguments.AddRange(tips);
+        var arguments = new[] { "rev-list", "--parents", "--max-count=" + maxCommits, "--stdin" };
 
-        var result = await RunAsync(root, arguments, cancellationToken, TimeSpan.FromSeconds(60))
+        var result = await RunAsync(
+                root,
+                arguments,
+                cancellationToken,
+                TimeSpan.FromSeconds(60),
+                standardInput: string.Join("\n", tips) + "\n")
             .ConfigureAwait(false);
         if (!result.Succeeded)
         {
@@ -1059,9 +1004,8 @@ public sealed class GitService : IGitService
     /// (leading <c>-</c>, a path outside the repository, an inverted date range) return an
     /// empty list instead of reaching the command line.
     /// The full message (<c>%B</c>) rides along in the same invocation: timing the log with and
-    /// without it on a real repository showed no measurable difference (one process either way,
-    /// and the per-branch containment below dominates the cost), so bodies stay eager rather
-    /// than needing a lazy per-commit fetch.
+    /// without it on a real repository showed no measurable difference (one process either way),
+    /// so bodies stay eager rather than needing a lazy per-commit fetch.
     /// </summary>
     public async Task<IReadOnlyList<CommitInfo>> GetCommitsAsync(
         string root,
@@ -1143,6 +1087,12 @@ public sealed class GitService : IGitService
             arguments.Add(path);
         }
 
+        // Unfiltered history gets its branch chips from the loaded graph, which needs the local
+        // branch tips; list them alongside the log rather than after it.
+        var localBranchesTask = query.HasServerFilters
+            ? null
+            : GetLocalBranchRefsAsync(root, cancellationToken);
+
         var result = await RunAsync(root, arguments, cancellationToken)
             .ConfigureAwait(false);
 
@@ -1156,8 +1106,17 @@ public sealed class GitService : IGitService
         if (commits.Count > 0)
         {
             CommitGraphLayout.Apply(commits);
-            await AttachContainingBranchesAsync(root, commits, limit, cancellationToken)
-                .ConfigureAwait(false);
+            if (localBranchesTask is null)
+            {
+                // A filtered log skips commits and rewrites parents, so the loaded graph cannot
+                // answer containment; ask git per branch instead.
+                await AttachContainingBranchesAsync(root, commits, limit, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else if (await localBranchesTask.ConfigureAwait(false) is { } localBranches)
+            {
+                AttachContainingBranchesFromGraph(commits, localBranches);
+            }
         }
 
         return commits;
@@ -1169,7 +1128,8 @@ public sealed class GitService : IGitService
     /// <summary>
     /// Fills <see cref="CommitInfo.ContainingBranches"/> with the local branches whose history includes
     /// each commit, current branch first. Git has no "branch a commit was made on" field; this is the
-    /// accurate thing the UI can show.
+    /// accurate thing the UI can show. One <c>rev-list</c> per local branch, so only filtered
+    /// history uses it; unfiltered history uses <see cref="AttachContainingBranchesFromGraph"/>.
     /// </summary>
     private async Task AttachContainingBranchesAsync(
         string root,
@@ -1278,68 +1238,6 @@ public sealed class GitService : IGitService
                 commit.ContainingBranches = list;
             }
         }
-    }
-
-    public Task<RepositorySnapshot> GetSnapshotAsync(
-        string root,
-        int maxCommits = 200,
-        bool includeRemoteBranches = true,
-        CancellationToken cancellationToken = default) =>
-        GetSnapshotAsync(
-            root,
-            new HistoryQuery { MaxCount = maxCommits, IncludeRemoteBranches = includeRemoteBranches },
-            cancellationToken);
-
-    public async Task<RepositorySnapshot> GetSnapshotAsync(
-        string root,
-        HistoryQuery? query,
-        CancellationToken cancellationToken = default)
-    {
-        if (GetWorkingDirectory(root) is null)
-        {
-            return RepositorySnapshot.Empty;
-        }
-
-        var infoTask = GetRepositoryInfoAsync(root, cancellationToken);
-        var branchesTask = GetBranchesAsync(root, cancellationToken);
-        var stashesTask = GetStashesAsync(root, cancellationToken);
-        var tagsTask = GetTagsAsync(root, cancellationToken);
-        var commitsTask = GetCommitsAsync(root, query ?? new HistoryQuery(), cancellationToken);
-        var changesTask = GetChangesAsync(root, cancellationToken);
-
-        // LFS files ride along once per refresh, but only when git-lfs answered the probe:
-        // repositories without LFS (the common case) pay one cached check, nothing more.
-        var lfsTask = GetLfsFilesAsync(root, cancellationToken);
-
-        await Task.WhenAll(infoTask, branchesTask, stashesTask, tagsTask, commitsTask, changesTask, lfsTask)
-            .ConfigureAwait(false);
-
-        var changes = await changesTask.ConfigureAwait(false);
-        var lfsFiles = await lfsTask.ConfigureAwait(false);
-        if (lfsFiles.Count > 0)
-        {
-            var lfsPaths = new HashSet<string>(
-                lfsFiles.Select(file => file.Path),
-                StringComparer.Ordinal);
-            foreach (var change in changes)
-            {
-                if (lfsPaths.Contains(change.Path))
-                {
-                    change.IsLfs = true;
-                }
-            }
-        }
-
-        return new RepositorySnapshot
-        {
-            Info = await infoTask.ConfigureAwait(false),
-            Branches = await branchesTask.ConfigureAwait(false),
-            Stashes = await stashesTask.ConfigureAwait(false),
-            Tags = await tagsTask.ConfigureAwait(false),
-            Changes = changes,
-            Commits = await commitsTask.ConfigureAwait(false),
-            LfsFiles = lfsFiles
-        };
     }
 
     public async Task<DiffDocument> GetChangeDiffAsync(
@@ -6978,86 +6876,6 @@ public sealed class GitService : IGitService
         {
             return null;
         }
-    }
-
-    private static IReadOnlyList<ChangeEntry> ParseStatus(string output)
-    {
-        if (string.IsNullOrEmpty(output))
-        {
-            return Array.Empty<ChangeEntry>();
-        }
-
-        var entries = new List<ChangeEntry>();
-        var records = output.Split('\0');
-
-        for (var index = 0; index < records.Length; index++)
-        {
-            var record = records[index];
-            if (record.Length < 3)
-            {
-                continue;
-            }
-
-            var indexStatus = record[0];
-            var workTreeStatus = record[1];
-
-            if (indexStatus == '!' && workTreeStatus == '!')
-            {
-                // Ignored files are requested only if --ignored is passed; be safe anyway.
-                continue;
-            }
-
-            var path = record.Length > 3 ? NormalizeRepoPath(record[3..]) : string.Empty;
-            if (path.Length == 0)
-            {
-                continue;
-            }
-
-            string? originalPath = null;
-            if (indexStatus is 'R' or 'C' || workTreeStatus is 'R' or 'C')
-            {
-                // Porcelain v1 -z emits the original path as the next NUL-separated field.
-                if (index + 1 < records.Length)
-                {
-                    var original = records[++index];
-                    if (original.Length > 0)
-                    {
-                        originalPath = NormalizeRepoPath(original);
-                    }
-                }
-            }
-
-            var conflicted = indexStatus == 'U' || workTreeStatus == 'U'
-                || (indexStatus == 'A' && workTreeStatus == 'A')
-                || (indexStatus == 'D' && workTreeStatus == 'D');
-
-            var untracked = indexStatus == '?' && workTreeStatus == '?';
-
-            var isStaged = !conflicted && !untracked && indexStatus != ' ' && indexStatus != '?';
-            var isUnstaged = !conflicted && (untracked || (workTreeStatus != ' ' && workTreeStatus != '?'));
-
-            if (conflicted)
-            {
-                // Conflicts are actionable in the working tree; the UI shows a banner as well.
-                isStaged = false;
-                isUnstaged = true;
-            }
-
-            entries.Add(new ChangeEntry
-            {
-                Path = path,
-                OriginalPath = originalPath,
-                IndexStatus = indexStatus,
-                WorkTreeStatus = workTreeStatus,
-                IsStaged = isStaged,
-                IsUnstaged = isUnstaged,
-                IsConflicted = conflicted,
-                IsUntracked = untracked,
-                Kind = ResolveKind(indexStatus, workTreeStatus, conflicted, untracked)
-            });
-        }
-
-        return entries;
     }
 
     private static ChangeKind ResolveKind(char indexStatus, char workTreeStatus, bool conflicted, bool untracked)

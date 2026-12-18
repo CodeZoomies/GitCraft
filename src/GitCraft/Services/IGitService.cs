@@ -79,6 +79,9 @@ public interface IGitService
     /// Snapshot whose commits come from <paramref name="query"/> (paging limit and server-side
     /// History filters included), so a refresh keeps the History list the user widened or
     /// filtered instead of snapping back to the first page. The count-based overload delegates here.
+    /// Branches, tags, stashes and history are reused from the previous snapshot of the same
+    /// repository while its refs, HEAD and stash list are unchanged, so an idle refresh only
+    /// re-reads the working tree.
     /// </summary>
     Task<RepositorySnapshot> GetSnapshotAsync(
         string root,

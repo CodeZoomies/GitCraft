@@ -97,6 +97,7 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     private bool _suppressSelection;
     private bool _refreshPending;
     private bool _autoRefreshRunning;
+    private Task _autoRefreshTask = Task.CompletedTask;
     private bool _autoFetchRunning;
     private bool _showRemoteBranches = true;
     private bool _diffIgnoreWhitespace;
@@ -635,10 +636,16 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     /// never shows the busy overlay, skips itself while another operation runs, and leaves the
     /// open diff (and its scroll position) alone so reading is not interrupted every few seconds.
     /// </summary>
-    public async Task AutoRefreshAsync()
+    public Task AutoRefreshAsync()
     {
-        if (!HasRepository || IsBusy || _autoRefreshRunning || _autoFetchRunning) return;
+        if (!HasRepository || IsBusy || _autoRefreshRunning || _autoFetchRunning) return Task.CompletedTask;
 
+        _autoRefreshTask = RunAutoRefreshAsync();
+        return _autoRefreshTask;
+    }
+
+    private async Task RunAutoRefreshAsync()
+    {
         _autoRefreshRunning = true;
         try
         {
@@ -657,10 +664,24 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     /// <summary>
     /// Fetches all remotes without raising the busy overlay or prompting. Returns true when a fetch
     /// brought new refs and the snapshot was reloaded. Network and credential failures stay silent by
-    /// design; the next tick simply tries again.
+    /// design; the next tick simply tries again. A background refresh in flight is waited for
+    /// rather than treated as a reason to skip: on a large repository refreshes run often enough
+    /// that skipping could postpone the fetch tick after tick.
     /// </summary>
     public async Task<bool> AutoFetchAsync()
     {
+        while (_autoRefreshRunning)
+        {
+            try
+            {
+                await _autoRefreshTask;
+            }
+            catch
+            {
+                // The refresh reports its own failures.
+            }
+        }
+
         var root = _repositoryRoot;
         if (!HasRepository || root is null || IsBusy || _autoRefreshRunning || _autoFetchRunning)
         {

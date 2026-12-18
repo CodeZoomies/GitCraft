@@ -14,6 +14,7 @@
     <Compile Include="..\..\src\GitCraft\Services\GitCommandRunner.cs" Link="Shared\GitCommandRunner.cs" />
     <Compile Include="..\..\src\GitCraft\Services\OperationLog.cs" Link="Shared\OperationLog.cs" />
     <Compile Include="..\..\src\GitCraft\Services\GitService.cs" Link="Shared\GitService.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\GitService.Refresh.cs" Link="Shared\GitService.Refresh.cs" />
     <Compile Include="..\..\src\GitCraft\Services\CommitGraphLayout.cs" Link="Shared\CommitGraphLayout.cs" />
     <Compile Include="..\..\src\GitCraft\Services\DiffParser.cs" Link="Shared\DiffParser.cs" />
     <Compile Include="..\..\src\GitCraft\Services\ConflictParser.cs" Link="Shared\ConflictParser.cs" />
