@@ -539,6 +539,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             RaiseChromeChanged();
             SaveSession();
+
+            // Background tabs are never refreshed, so a tab can be minutes out of date when it
+            // is selected (an agent committed in that repository meanwhile). Catch it up now
+            // instead of on the next tick; an unchanged repository costs one cheap snapshot.
+            // A tab that is still opening has no repository yet and is skipped.
+            if (_isWindowActive
+                && _settings.AutoRefreshEnabled
+                && _activeRepository is { HasRepository: true, IsBusy: false } selected)
+            {
+                _ = selected.AutoRefreshAsync();
+            }
         }
     }
 
