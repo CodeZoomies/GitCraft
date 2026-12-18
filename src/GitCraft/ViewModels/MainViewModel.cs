@@ -37,6 +37,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _suppressSessionSave;
     private bool _isSettingsOpen;
     private bool _autoFetchRunning;
+    private bool _autoFetchPending;
+    private bool _isWindowActive = true;
     private string? _reportedMissingGitExecutable;
 
     public MainViewModel(IGitService git, IDialogService dialogs)
@@ -1141,12 +1143,42 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (!_autoRefreshTimer.IsEnabled) _autoRefreshTimer.Start();
     }
 
-    private void OnAutoRefreshTick(object? sender, EventArgs e)
+    /// <summary>
+    /// Called by the window when it gains or loses activation (minimizing deactivates it too).
+    /// While GitCraft is in the background the timers keep ticking but do no work: nobody is
+    /// looking, so there is nothing to keep fresh and no reason to contact the server. Coming
+    /// back catches up once, immediately, instead of waiting for the next tick.
+    /// </summary>
+    public void SetWindowActive(bool active)
     {
-        if (!_settings.AutoRefreshEnabled) return;
+        if (_isWindowActive == active) return;
+        _isWindowActive = active;
+        if (!active) return;
 
         var repository = ActiveRepository;
         if (repository is null || !repository.HasRepository || repository.IsBusy) return;
+
+        if (_settings.AutoRefreshEnabled)
+        {
+            _ = repository.AutoRefreshAsync();
+        }
+
+        // The fetch waits for that refresh to finish, then runs.
+        TryStartPendingAutoFetch(repository);
+    }
+
+    private void OnAutoRefreshTick(object? sender, EventArgs e)
+    {
+        if (!_isWindowActive) return;
+
+        var repository = ActiveRepository;
+        if (repository is null || !repository.HasRepository || repository.IsBusy) return;
+
+        // A fetch that could not start on its own tick (an operation was running) goes first;
+        // it reloads the snapshot itself when it brings anything new.
+        if (TryStartPendingAutoFetch(repository)) return;
+
+        if (!_settings.AutoRefreshEnabled) return;
 
         // Silent background reload: the busy overlay must not appear every few seconds.
         _ = repository.AutoRefreshAsync();
@@ -1168,11 +1200,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (!_settings.AutoFetchEnabled || _autoFetchRunning) return;
 
+        // Due now; runs as soon as it can (window back in front, operation finished) instead
+        // of silently waiting a whole interval for the next tick.
+        _autoFetchPending = true;
+        if (!_isWindowActive) return;
+
         var repository = ActiveRepository;
         if (repository is null || !repository.HasRepository || repository.IsBusy) return;
 
+        TryStartPendingAutoFetch(repository);
+    }
+
+    /// <summary>Starts the due background fetch for <paramref name="repository"/>, if one is due and none runs.</summary>
+    private bool TryStartPendingAutoFetch(RepositoryViewModel repository)
+    {
+        if (!_autoFetchPending || !_settings.AutoFetchEnabled || _autoFetchRunning) return false;
+        if (!repository.HasRepository || repository.IsBusy) return false;
+
+        _autoFetchPending = false;
         _autoFetchRunning = true;
         _ = AutoFetchForActiveAsync(repository);
+        return true;
     }
 
     private async Task AutoFetchForActiveAsync(RepositoryViewModel repository)

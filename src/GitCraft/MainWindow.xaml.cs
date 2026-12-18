@@ -38,6 +38,11 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
+        // Background refresh and fetch pause while GitCraft is not the active window
+        // (minimizing deactivates it as well) and catch up when it comes back.
+        Activated += (_, _) => _viewModel.SetWindowActive(true);
+        Deactivated += (_, _) => _viewModel.SetWindowActive(false);
+
         ThemeManager.ThemeChanged += OnThemeChanged;
         Closed += (_, _) =>
         {

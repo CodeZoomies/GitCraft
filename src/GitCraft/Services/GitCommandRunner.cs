@@ -68,6 +68,8 @@ public sealed class GitCommandRunner
     };
 
     private static readonly object ExecutableLock = new();
+
+    private static readonly UTF8Encoding StandardInputUtf8 = new(encoderShouldEmitUTF8Identifier: false);
     private static string? _gitExecutable;
 
     private readonly object _configuredLock = new();
@@ -521,7 +523,10 @@ public sealed class GitCommandRunner
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
-            StandardInputEncoding = Encoding.UTF8
+            // Without a BOM: Encoding.UTF8 makes the stdin writer send EF BB BF first, which
+            // git apply tolerates (it skips text before the patch) but line-oriented readers
+            // such as rev-list --stdin reject as part of the first revision.
+            StandardInputEncoding = StandardInputUtf8
         };
 
         foreach (var argument in arguments)

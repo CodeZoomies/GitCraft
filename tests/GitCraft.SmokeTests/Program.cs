@@ -5044,6 +5044,199 @@ internal static class Program
                 "the pull should be recorded in the operation log");
         });
 
+        await Test("Refresh: porcelain v2 status for renames, spaces, untracked, conflicts and HEAD states", async () =>
+        {
+            var repoPath = NewTempRepo(baseDir, "gitcraft-refresh-status");
+
+            var unborn = await _git.GetRepositoryInfoAsync(repoPath);
+            AssertSame("main", unborn.CurrentBranch);
+            Assert(!unborn.HasCommits && !unborn.IsDetached, "unborn branch");
+
+            await CommitFileAsync(repoPath, "old name.txt", "one\ntwo\nthree\n", "base");
+            RunGit(repoPath, "mv", "old name.txt", "new name.txt");
+            await File.WriteAllTextAsync(Path.Combine(repoPath, "new name.txt"), "one\ntwo\nthree\nfour\n");
+            Directory.CreateDirectory(Path.Combine(repoPath, "sub dir"));
+            await File.WriteAllTextAsync(Path.Combine(repoPath, "sub dir", "fresh file.txt"), "x\n");
+
+            var changes = await _git.GetChangesAsync(repoPath);
+            var renamed = changes.Single(c => c.Path == "new name.txt");
+            AssertSame("old name.txt", renamed.OriginalPath);
+            Assert(renamed.Kind == ChangeKind.Renamed, $"kind={renamed.Kind}");
+            Assert(renamed.IsStaged && renamed.IsUnstaged, "staged rename with an unstaged edit");
+            Assert(renamed.IndexStatus == 'R' && renamed.WorkTreeStatus == 'M',
+                $"codes={renamed.IndexStatus}{renamed.WorkTreeStatus}");
+            var untracked = changes.Single(c => c.Path == "sub dir/fresh file.txt");
+            Assert(untracked.IsUntracked && untracked.Kind == ChangeKind.Untracked, "untracked file in a new folder");
+            RunGit(repoPath, "commit", "-m", "rename");
+
+            RunGit(repoPath, "checkout", "--detach");
+            var detached = await _git.GetRepositoryInfoAsync(repoPath);
+            Assert(detached.IsDetached, "detached HEAD");
+            AssertSame(RunGit(repoPath, "rev-parse", "--short", "HEAD").Trim(), detached.CurrentBranch);
+            RunGit(repoPath, "checkout", "main");
+
+            var (conflictPath, _, _) = await NewConflictRepoAsync(baseDir, "gitcraft-refresh-status-conflict");
+            try { RunGit(conflictPath, "merge", "feature"); } catch (InvalidOperationException) { }
+            var conflictInfo = await _git.GetRepositoryInfoAsync(conflictPath);
+            Assert(conflictInfo.Operation == RepositoryOperation.Merge, $"operation={conflictInfo.Operation}");
+            Assert(conflictInfo.ConflictedFileCount == 1, $"conflicts={conflictInfo.ConflictedFileCount}");
+            var conflicted = (await _git.GetChangesAsync(conflictPath)).Single(c => c.Path == "shared.txt");
+            Assert(conflicted.IsConflicted && conflicted.IsUnstaged && !conflicted.IsStaged, "conflicted row");
+        });
+
+        await Test("Refresh: upstream, ahead/behind and gone come from one status and one ref listing", async () =>
+        {
+            var repoPath = NewTempRepo(baseDir, "gitcraft-refresh-upstream");
+            RunGit(repoPath, "remote", "add", "origin", "https://example.invalid/refresh.git");
+            await CommitFileAsync(repoPath, "a.txt", "1\n", "one");
+            var shared = await CommitFileAsync(repoPath, "a.txt", "2\n", "two");
+            RunGit(repoPath, "update-ref", "refs/remotes/origin/main", shared);
+            RunGit(repoPath, "branch", "-u", "origin/main");
+            await CommitFileAsync(repoPath, "a.txt", "3\n", "three");
+
+            RunGit(repoPath, "branch", "topic", shared);
+            RunGit(repoPath, "update-ref", "refs/remotes/origin/topic", "HEAD");
+            RunGit(repoPath, "branch", "-u", "origin/topic", "topic");
+
+            var snapshot = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            AssertSame("origin/main", snapshot.Info.Upstream);
+            Assert(snapshot.Info.Ahead == 1 && snapshot.Info.Behind == 0,
+                $"HEAD ahead={snapshot.Info.Ahead} behind={snapshot.Info.Behind}");
+            var main = snapshot.Branches.Single(b => b.Name == "main");
+            Assert(main.Ahead == 1 && main.Behind == 0, $"main ahead={main.Ahead} behind={main.Behind}");
+            var topic = snapshot.Branches.Single(b => b.Name == "topic");
+            Assert(topic.Ahead == 0 && topic.Behind == 1, $"topic ahead={topic.Ahead} behind={topic.Behind}");
+
+            RunGit(repoPath, "update-ref", "-d", "refs/remotes/origin/main");
+            var gone = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            Assert(gone.Info.Upstream is null, $"gone upstream should read as none, got {gone.Info.Upstream}");
+            var goneMain = gone.Branches.Single(b => b.Name == "main");
+            Assert(goneMain.IsUpstreamGone && goneMain.Ahead == 0 && goneMain.Behind == 0, "main upstream gone");
+        });
+
+        await Test("Refresh: unchanged refs reuse the previous snapshot, every ref change invalidates it", async () =>
+        {
+            var repoPath = NewTempRepo(baseDir, "gitcraft-refresh-cache");
+            RunGit(repoPath, "remote", "add", "origin", "https://example.invalid/cache.git");
+            await CommitFileAsync(repoPath, "a.txt", "1\n", "one");
+            RunGit(repoPath, "branch", "side");
+
+            var first = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            var idle = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            Assert(ReferenceEquals(first.Branches, idle.Branches), "idle refresh should reuse branches");
+            Assert(ReferenceEquals(first.Commits, idle.Commits), "idle refresh should reuse history");
+
+            // Working-tree edits never touch refs but must still show up.
+            await File.WriteAllTextAsync(Path.Combine(repoPath, "a.txt"), "edited\n");
+            var edited = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            Assert(edited.Changes.Any(c => c.Path == "a.txt" && c.IsUnstaged), "working-tree edit");
+            Assert(ReferenceEquals(first.Branches, edited.Branches), "an edit keeps the ref data");
+
+            // A different History query recomputes history only.
+            var paged = await _git.GetSnapshotAsync(repoPath, new HistoryQuery { MaxCount = 1 });
+            Assert(paged.Commits.Count == 1 && ReferenceEquals(first.Branches, paged.Branches), "query change");
+
+            // Config-only change: setting an upstream moves no ref.
+            RunGit(repoPath, "update-ref", "refs/remotes/origin/side", "HEAD");
+            RunGit(repoPath, "branch", "-u", "origin/side", "side");
+            var tracked = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            AssertSame("origin/side", tracked.Branches.Single(b => b.Name == "side").Upstream);
+
+            // Dropping an older stash rewrites the stash reflog without moving refs/stash.
+            RunGit(repoPath, "stash", "push", "-m", "first");
+            await File.WriteAllTextAsync(Path.Combine(repoPath, "a.txt"), "again\n");
+            RunGit(repoPath, "stash", "push", "-m", "second");
+            var stashed = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            Assert(stashed.Stashes.Count == 2, $"stashes={stashed.Stashes.Count}");
+            RunGit(repoPath, "stash", "drop", "stash@{1}");
+            var dropped = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            Assert(dropped.Stashes.Count == 1, $"after drop stashes={dropped.Stashes.Count}");
+
+            // Commits, branch switches and tags made outside GitCraft.
+            var sha = await CommitFileAsync(repoPath, "b.txt", "b\n", "outside commit");
+            var committed = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            AssertSame(sha, committed.Commits[0].Sha);
+            RunGit(repoPath, "checkout", "side");
+            var switched = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            AssertSame("side", switched.Info.CurrentBranch);
+            Assert(switched.Branches.Single(b => b.Name == "side").IsCurrent, "side is current");
+            RunGit(repoPath, "tag", "v1");
+            var tagged = await _git.GetSnapshotAsync(repoPath, new HistoryQuery());
+            Assert(tagged.Tags.Any(t => t.Name == "v1"), "new tag");
+        });
+
+        await Test("Refresh: branch chips computed from the loaded graph match git branch --contains", async () =>
+        {
+            var repoPath = NewTempRepo(baseDir, "gitcraft-refresh-contains");
+            await CommitFileAsync(repoPath, "a.txt", "1\n", "root");
+            await CommitFileAsync(repoPath, "a.txt", "2\n", "main two");
+            RunGit(repoPath, "checkout", "-b", "feature");
+            await CommitFileAsync(repoPath, "f.txt", "f1\n", "feature one");
+            await CommitFileAsync(repoPath, "f.txt", "f2\n", "feature two");
+            RunGit(repoPath, "checkout", "-b", "nested");
+            await CommitFileAsync(repoPath, "n.txt", "n\n", "nested one");
+            RunGit(repoPath, "checkout", "main");
+            await CommitFileAsync(repoPath, "a.txt", "3\n", "main three");
+            RunGit(repoPath, "merge", "--no-ff", "-m", "merge feature", "feature");
+            RunGit(repoPath, "branch", "old", "HEAD~2");
+
+            var commits = (await _git.GetSnapshotAsync(repoPath, new HistoryQuery())).Commits;
+            Assert(commits.Count == 7, $"commits={commits.Count}");
+            foreach (var commit in commits)
+            {
+                var expected = RunGit(repoPath, "branch", "--contains", commit.Sha, "--format=%(refname:short)")
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(name => name.Trim())
+                    .ToHashSet(StringComparer.Ordinal);
+                var actual = commit.ContainingBranches.ToHashSet(StringComparer.Ordinal);
+                Assert(expected.SetEquals(actual),
+                    $"{commit.Subject}: expected [{string.Join(",", expected.Order())}] got [{string.Join(",", actual.Order())}]");
+                if (actual.Contains("main")) AssertSame("main", commit.ContainingBranches[0]);
+            }
+        });
+
+        await Test("Refresh: branch parentage survives more branch tips than fit on a command line", async () =>
+        {
+            // 850 distinct tips x 41 characters is past Windows' 32,767-character command line.
+            const int count = 850;
+            var repoPath = NewTempRepo(baseDir, "gitcraft-refresh-many-branches");
+            var import = new StringBuilder();
+            for (var i = 0; i <= count; i++)
+            {
+                import.Append("commit refs/heads/").Append(i == 0 ? "main" : $"bulk/{i:D4}").Append('\n');
+                import.Append("mark :").Append(i + 1).Append('\n');
+                import.Append("committer Smoke <smoke@example.com> ").Append(1_700_000_000 + i).Append(" +0000\n");
+                import.Append("data 1\nc\n");
+                if (i > 0) import.Append("from :").Append(i).Append('\n');
+                import.Append('\n');
+            }
+
+            RunGitInput(repoPath, import.ToString(), "fast-import", "--quiet");
+            RunGit(repoPath, "checkout", "-q", "main");
+
+            var branches = await _git.GetBranchesAsync(repoPath);
+            Assert(branches.Count == count + 1, $"branches={branches.Count}");
+            AssertSame("refs/heads/bulk/0004", branches.Single(b => b.Name == "bulk/0005").ParentFullName);
+            AssertSame("refs/heads/bulk/0849", branches.Single(b => b.Name == "bulk/0850").ParentFullName);
+        });
+
+        await Test("Refresh: commit-graph is written once when missing", async () =>
+        {
+            var repoPath = NewTempRepo(baseDir, "gitcraft-refresh-commit-graph");
+            Assert(!await _git.EnsureCommitGraphAsync(repoPath), "an empty repository needs no commit-graph");
+
+            var graphRepo = NewTempRepo(baseDir, "gitcraft-refresh-commit-graph-2");
+            await CommitFileAsync(graphRepo, "a.txt", "1\n", "one");
+            await CommitFileAsync(graphRepo, "a.txt", "2\n", "two");
+            var graphFile = Path.Combine(graphRepo, ".git", "objects", "info", "commit-graph");
+            if (File.Exists(graphFile)) File.Delete(graphFile);
+
+            Assert(await _git.EnsureCommitGraphAsync(graphRepo), "the commit-graph should be written");
+            Assert(File.Exists(graphFile), "commit-graph file on disk");
+            Assert(!await _git.EnsureCommitGraphAsync(graphRepo), "second call in the same session does nothing");
+            RunGit(graphRepo, "commit-graph", "verify");
+        });
+
         Console.WriteLine();
         Console.WriteLine($"Passed: {_passed}   Failed: {_failed}");
         return _failed == 0 ? 0 : 1;
@@ -5391,6 +5584,28 @@ internal static class Program
         process.WaitForExit();
         if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {stderr}");
         return stdout;
+    }
+
+    private static string RunGitInput(string workingDirectory, string input, params string[] args)
+    {
+        var psi = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in args) psi.ArgumentList.Add(arg);
+        using var process = Process.Start(psi)!;
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        process.StandardInput.Write(input);
+        process.StandardInput.Close();
+        process.WaitForExit();
+        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {stderrTask.Result}");
+        return stdoutTask.Result;
     }
 
     private static string RunGitEnv(
