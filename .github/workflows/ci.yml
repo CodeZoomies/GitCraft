@@ -1,0 +1,55 @@
+name: CI
+
+# Runs on every pull request targeting main. Both jobs are required status
+# checks (see tools/apply-github-rulesets.ps1):
+#   - "PR source branch"        pull requests into main must come from a
+#                               feature/* branch (in this repo or in a fork)
+#   - "Build and smoke tests"   the solution builds and the smoke suite passes
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  source-branch:
+    name: PR source branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a feature/* source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_REF" in
+            feature/*)
+              echo "Source branch '$HEAD_REF' is allowed."
+              ;;
+            *)
+              echo "::error::Pull requests into main must come from a feature/* branch (got '$HEAD_REF')."
+              exit 1
+              ;;
+          esac
+
+  build:
+    name: Build and smoke tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build GitCraft.sln -c Release --nologo
+
+      - name: Smoke tests
+        run: dotnet run --project tests/GitCraft.SmokeTests -c Release --no-build

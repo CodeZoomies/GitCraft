@@ -1,0 +1,130 @@
+<Window x:Class="GitCraft.Views.TagDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Create tag"
+        Width="480"
+        SizeToContent="Height"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{StaticResource Font.Ui}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Border Background="{DynamicResource Brush.Background}"
+            BorderBrush="{DynamicResource Brush.BorderStrong}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.Large}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable header -->
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="20,0,8,0"
+                    Background="Transparent"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE8EC;"
+                                   FontFamily="{StaticResource Font.Icons}"
+                                   FontSize="15"
+                                   Foreground="{DynamicResource Brush.Accent}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="Create tag"
+                                   Style="{StaticResource Text.H3}"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Button Style="{StaticResource Button.Icon}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Click="Cancel_Click"
+                            ToolTip="Cancel (Esc)">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Body -->
+            <StackPanel Grid.Row="1" Margin="20,4,20,18">
+                <TextBlock Text="TARGET COMMIT" Style="{StaticResource Text.CaptionStrong}" />
+                <Border Background="{DynamicResource Brush.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Brush.Border}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource Radius.Medium}"
+                        Padding="10,7"
+                        Margin="0,6,0,0">
+                    <TextBlock x:Name="TargetText"
+                               Style="{StaticResource Text.CaptionStrong}"
+                               Foreground="{DynamicResource Brush.TextSecondary}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </Border>
+
+                <TextBlock Text="TAG NAME" Style="{StaticResource Text.CaptionStrong}" Margin="0,18,0,0" />
+                <TextBox x:Name="NameBox"
+                         Style="{StaticResource TextBox.Modern}"
+                         Margin="0,6,0,0"
+                         TextChanged="NameBox_TextChanged"
+                         ToolTip="Name of the new tag (for example v1.2.0)" />
+
+                <CheckBox x:Name="AnnotatedBox"
+                          Style="{StaticResource CheckBox.Modern}"
+                          Content="Annotated tag (adds a message and tagger info)"
+                          Margin="0,18,0,0"
+                          Checked="AnnotatedBox_Changed"
+                          Unchecked="AnnotatedBox_Changed"
+                          ToolTip="Annotated tags are best for releases; lightweight tags are a plain pointer" />
+
+                <TextBlock Text="MESSAGE" Style="{StaticResource Text.CaptionStrong}" Margin="0,16,0,0" />
+                <TextBox x:Name="MessageBox"
+                         Style="{StaticResource TextBox.Commit}"
+                         Height="86"
+                         Margin="0,6,0,0"
+                         IsEnabled="False"
+                         ToolTip="Message stored in the annotated tag" />
+
+                <TextBlock x:Name="ValidationText"
+                           Style="{StaticResource Text.Caption}"
+                           Foreground="{DynamicResource Brush.Danger}"
+                           Margin="0,10,0,0"
+                           MinHeight="16"
+                           Text="Enter a tag name." />
+            </StackPanel>
+
+            <!-- Footer -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource Brush.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,14">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource Button.Ghost}"
+                            Content="Cancel"
+                            IsCancel="True"
+                            MinWidth="88"
+                            Click="Cancel_Click"
+                            ToolTip="Cancel (Esc)" />
+                    <Button x:Name="CreateButton"
+                            Style="{StaticResource Button.Primary}"
+                            Content="Create tag"
+                            IsDefault="True"
+                            MinWidth="112"
+                            Margin="10,0,0,0"
+                            Click="Create_Click"
+                            ToolTip="Create the tag (Enter)" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

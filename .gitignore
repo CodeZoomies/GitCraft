@@ -1,0 +1,32 @@
+# Build output
+bin/
+obj/
+publish/
+artifacts/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/
+
+# Test / tooling
+TestResults/
+*.log
+*.tmp
+
+# Secrets (never commit)
+*.pfx
+*.p12
+*.key
+*.pem
+.env
+.env.*
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store

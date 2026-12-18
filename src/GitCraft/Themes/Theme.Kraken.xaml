@@ -1,0 +1,83 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ============================================================
+         Theme: Kraken
+         Neutral graphite surfaces with a teal accent and a vivid
+         multi-colour graph (cyan, blue, magenta, orange, yellow).
+         ============================================================ -->
+
+    <Color x:Key="Color.Shadow">#000000</Color>
+    <SolidColorBrush x:Key="Brush.Shadow" Color="#80000000" />
+
+    <!-- Base surfaces -->
+    <SolidColorBrush x:Key="Brush.Background" Color="#1A1C21" />
+    <SolidColorBrush x:Key="Brush.BackgroundDeep" Color="#15171B" />
+    <SolidColorBrush x:Key="Brush.Surface" Color="#22252B" />
+    <SolidColorBrush x:Key="Brush.SurfaceRaised" Color="#2B2F37" />
+    <SolidColorBrush x:Key="Brush.SurfaceHover" Color="#343943" />
+    <SolidColorBrush x:Key="Brush.SurfaceActive" Color="#3C424E" />
+
+    <!-- Lines -->
+    <SolidColorBrush x:Key="Brush.Border" Color="#30343C" />
+    <SolidColorBrush x:Key="Brush.BorderStrong" Color="#434955" />
+
+    <!-- Text -->
+    <SolidColorBrush x:Key="Brush.TextPrimary" Color="#E6E8EC" />
+    <SolidColorBrush x:Key="Brush.TextSecondary" Color="#A4AAB5" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#6F7683" />
+
+    <!-- Accent -->
+    <SolidColorBrush x:Key="Brush.Accent" Color="#1FB5C9" />
+    <SolidColorBrush x:Key="Brush.AccentHover" Color="#3CC7DA" />
+    <SolidColorBrush x:Key="Brush.AccentPressed" Color="#169CAE" />
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="#183A44" />
+    <SolidColorBrush x:Key="Brush.OnAccent" Color="#0B1A1E" />
+    <LinearGradientBrush x:Key="Brush.AccentGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1FB5C9" Offset="0" />
+        <GradientStop Color="#A63CD6" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Semantic -->
+    <SolidColorBrush x:Key="Brush.Danger" Color="#F0616D" />
+    <SolidColorBrush x:Key="Brush.DangerHover" Color="#F58089" />
+    <SolidColorBrush x:Key="Brush.DangerSoft" Color="#341B20" />
+    <SolidColorBrush x:Key="Brush.Success" Color="#3DD68C" />
+    <SolidColorBrush x:Key="Brush.SuccessSoft" Color="#17302A" />
+    <SolidColorBrush x:Key="Brush.Warning" Color="#F5C542" />
+    <SolidColorBrush x:Key="Brush.WarningSoft" Color="#352E17" />
+    <SolidColorBrush x:Key="Brush.Info" Color="#6CB6FF" />
+
+    <!-- Diff -->
+    <SolidColorBrush x:Key="Brush.DiffAddBackground" Color="#17302A" />
+    <SolidColorBrush x:Key="Brush.DiffAddHighlight" Color="#1F5040" />
+    <SolidColorBrush x:Key="Brush.DiffAddText" Color="#7FE3B0" />
+    <SolidColorBrush x:Key="Brush.DiffDeleteBackground" Color="#341B20" />
+    <SolidColorBrush x:Key="Brush.DiffDeleteHighlight" Color="#53262E" />
+    <SolidColorBrush x:Key="Brush.DiffDeleteText" Color="#FF9AA3" />
+    <SolidColorBrush x:Key="Brush.DiffHunkBackground" Color="#1C2E38" />
+    <SolidColorBrush x:Key="Brush.DiffHunkText" Color="#6FD0E0" />
+    <SolidColorBrush x:Key="Brush.DiffFileHeaderBackground" Color="#272B33" />
+    <SolidColorBrush x:Key="Brush.DiffMetaText" Color="#7A8190" />
+
+    <!-- Interaction / chrome -->
+    <SolidColorBrush x:Key="Brush.SelectionBackground" Color="#1B4A57" />
+    <SolidColorBrush x:Key="Brush.ScrollThumb" Color="#434955" />
+    <SolidColorBrush x:Key="Brush.ScrollThumbHover" Color="#5A6270" />
+    <SolidColorBrush x:Key="Brush.TitleBarBackground" Color="#15171B" />
+    <SolidColorBrush x:Key="Brush.StatusBarBackground" Color="#15171B" />
+    <SolidColorBrush x:Key="Brush.Overlay" Color="#B3000000" />
+
+    <!-- Graph lane palette -->
+    <Color x:Key="Graph.Lane.0">#1FB5C9</Color>
+    <Color x:Key="Graph.Lane.1">#2F8CFF</Color>
+    <Color x:Key="Graph.Lane.2">#C23DE0</Color>
+    <Color x:Key="Graph.Lane.3">#FF8A3D</Color>
+    <Color x:Key="Graph.Lane.4">#F5D02E</Color>
+    <Color x:Key="Graph.Lane.5">#8E3FD6</Color>
+    <Color x:Key="Graph.Lane.6">#E8384F</Color>
+    <Color x:Key="Graph.Lane.7">#7CC242</Color>
+    <Color x:Key="Graph.Lane.8">#F04FA8</Color>
+    <Color x:Key="Graph.Lane.9">#3ED1B5</Color>
+
+</ResourceDictionary>

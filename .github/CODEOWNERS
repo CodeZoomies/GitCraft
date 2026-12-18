@@ -1,0 +1,5 @@
+# Only the maintainer's approval counts toward merging (see the "Protect main"
+# ruleset created by tools/apply-github-rulesets.ps1, which sets
+# require_code_owner_review). Reviews from anyone else are welcome comments,
+# but they do not satisfy the code-owner requirement.
+* @rzvpopescu

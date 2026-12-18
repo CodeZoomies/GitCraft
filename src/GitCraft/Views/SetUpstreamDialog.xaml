@@ -1,0 +1,112 @@
+<Window x:Class="GitCraft.Views.SetUpstreamDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Set upstream"
+        Width="470"
+        SizeToContent="Height"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{StaticResource Font.Ui}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Border Background="{DynamicResource Brush.Background}"
+            BorderBrush="{DynamicResource Brush.BorderStrong}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.Large}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable header -->
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="20,0,8,0"
+                    Background="Transparent"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE753;"
+                                   FontFamily="{StaticResource Font.Icons}"
+                                   FontSize="15"
+                                   Foreground="{DynamicResource Brush.Accent}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="Set upstream"
+                                   Style="{StaticResource Text.H3}"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Button Style="{StaticResource Button.Icon}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Click="Cancel_Click"
+                            ToolTip="Cancel (Esc)">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Body -->
+            <StackPanel Grid.Row="1" Margin="20,4,20,18">
+                <TextBlock Text="LOCAL BRANCH" Style="{StaticResource Text.CaptionStrong}" />
+                <TextBlock x:Name="BranchText"
+                           Style="{StaticResource Text.BodyStrong}"
+                           Margin="0,6,0,0"
+                           TextTrimming="CharacterEllipsis" />
+
+                <TextBlock Text="UPSTREAM" Style="{StaticResource Text.CaptionStrong}" Margin="0,18,0,0" />
+                <ComboBox x:Name="UpstreamBox"
+                          Style="{StaticResource ComboBox.Modern}"
+                          ItemContainerStyle="{StaticResource ComboBoxItem.Modern}"
+                          Margin="0,6,0,0"
+                          SelectionChanged="UpstreamBox_SelectionChanged"
+                          ToolTip="Remote-tracking branch to track" />
+
+                <TextBlock Text="Pick a remote-tracking branch such as origin/main. Fetch first if the branch you need is not listed."
+                           Style="{StaticResource Text.Caption}"
+                           Foreground="{DynamicResource Brush.TextMuted}"
+                           TextWrapping="Wrap"
+                           Margin="0,10,0,0" />
+
+                <TextBlock x:Name="ValidationText"
+                           Style="{StaticResource Text.Caption}"
+                           Foreground="{DynamicResource Brush.Danger}"
+                           Margin="0,8,0,0"
+                           MinHeight="16" />
+            </StackPanel>
+
+            <!-- Footer -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource Brush.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,14">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource Button.Ghost}"
+                            Content="Cancel"
+                            IsCancel="True"
+                            MinWidth="88"
+                            Click="Cancel_Click"
+                            ToolTip="Cancel (Esc)" />
+                    <Button x:Name="ApplyButton"
+                            Style="{StaticResource Button.Primary}"
+                            Content="Set upstream"
+                            IsDefault="True"
+                            MinWidth="126"
+                            Margin="10,0,0,0"
+                            Click="Apply_Click"
+                            ToolTip="Set the upstream (Enter)" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

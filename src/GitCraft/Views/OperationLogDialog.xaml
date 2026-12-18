@@ -1,0 +1,316 @@
+<Window x:Class="GitCraft.Views.OperationLogDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Operation log"
+        Width="880"
+        Height="620"
+        MinWidth="680"
+        MinHeight="460"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{StaticResource Font.Ui}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Border Background="{DynamicResource Brush.Background}"
+            BorderBrush="{DynamicResource Brush.BorderStrong}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.Large}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable header -->
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="20,0,8,0"
+                    Background="Transparent"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE7B8;"
+                                   FontFamily="{StaticResource Font.Icons}"
+                                   FontSize="15"
+                                   Foreground="{DynamicResource Brush.Accent}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="Operation log"
+                                   Style="{StaticResource Text.H3}"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Button Style="{StaticResource Button.Icon}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Click="Close_Click"
+                            ToolTip="Close (Esc)"
+                            AutomationProperties.Name="Close operation log">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Filters -->
+            <Grid Grid.Row="1" Margin="20,0,20,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="260" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox x:Name="SearchBox"
+                         Grid.Column="0"
+                         Style="{StaticResource TextBox.Search}"
+                         AutomationProperties.Name="Filter operations by text"
+                         ToolTip="Filter by operation, command or message"
+                         TextChanged="Filter_Changed" />
+
+                <ComboBox x:Name="RepoFilterBox"
+                          Grid.Column="1"
+                          Style="{StaticResource ComboBox.Modern}"
+                          Margin="10,0,0,0"
+                          AutomationProperties.Name="Filter operations by repository"
+                          ToolTip="Filter by repository"
+                          SelectionChanged="Filter_Changed" />
+            </Grid>
+
+            <!-- Entries -->
+            <Border Grid.Row="2"
+                    Margin="20,0,20,0"
+                    Background="{DynamicResource Brush.BackgroundDeep}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource Radius.Medium}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="14,8,14,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="82" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="70" />
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="150" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="TIME" Style="{StaticResource Text.CaptionStrong}" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="OPERATION" Style="{StaticResource Text.CaptionStrong}" Foreground="{DynamicResource Brush.TextMuted}" Margin="10,0,0,0" />
+                        <TextBlock Grid.Column="2" Text="RESULT" Style="{StaticResource Text.CaptionStrong}" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Grid.Column="3" Text="DURATION" Style="{StaticResource Text.CaptionStrong}" Foreground="{DynamicResource Brush.TextMuted}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="4" Text="REPOSITORY" Style="{StaticResource Text.CaptionStrong}" Foreground="{DynamicResource Brush.TextMuted}" Margin="16,0,0,0" />
+                    </Grid>
+
+                    <ListBox x:Name="EntryList"
+                             Grid.Row="1"
+                             AutomationProperties.Name="Operation log entries"
+                             Style="{StaticResource ListBox.Modern}"
+                             BorderThickness="0"
+                             Margin="4"
+                             SelectionChanged="EntryList_SelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItem.Modern}">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0,0,0,2" />
+                                <Setter Property="BorderThickness" Value="0" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="10,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="82" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="76" />
+                                        <ColumnDefinition Width="150" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding TimeDisplay}"
+                                               Style="{StaticResource Text.MonoSmall}"
+                                               Foreground="{DynamicResource Brush.TextMuted}"
+                                               VerticalAlignment="Center"
+                                               ToolTip="{Binding ToolTip}" />
+
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Operation}"
+                                               Style="{StaticResource Text.Body}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding ToolTip}"
+                                               Margin="10,0,0,0" />
+
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding ResultDisplay}"
+                                               VerticalAlignment="Center"
+                                               ToolTip="{Binding ToolTip}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.CaptionStrong}">
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Success}" Value="False">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+
+                                    <TextBlock Grid.Column="3"
+                                               Text="{Binding DurationDisplay}"
+                                               Style="{StaticResource Text.MonoSmall}"
+                                               Foreground="{DynamicResource Brush.TextMuted}"
+                                               VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               ToolTip="{Binding ToolTip}" />
+
+                                    <TextBlock Grid.Column="4"
+                                               Text="{Binding RepoName}"
+                                               Style="{StaticResource Text.Caption}"
+                                               Foreground="{DynamicResource Brush.TextSecondary}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding RepoRoot}"
+                                               Margin="16,0,0,0" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel x:Name="EmptyPanel"
+                                Grid.Row="1"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Margin="24"
+                                Visibility="Collapsed">
+                        <TextBlock Text="&#xE7B8;"
+                                   FontFamily="{StaticResource Font.Icons}"
+                                   FontSize="28"
+                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock x:Name="EmptyTitle"
+                                   Text="No operations yet"
+                                   Style="{StaticResource Text.EmptyTitle}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,10,0,0" />
+                        <TextBlock x:Name="EmptyBody"
+                                   Text="GitCraft records the commands it runs in this session — commit, push, pull and friends — with any credentials in URLs hidden. Open a repository and make a change to see entries here."
+                                   Style="{StaticResource Text.EmptyBody}"
+                                   HorizontalAlignment="Center"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   MaxWidth="460" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Selected entry detail -->
+            <Border x:Name="DetailPanel"
+                    Grid.Row="3"
+                    Margin="20,12,20,0"
+                    Background="{DynamicResource Brush.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource Radius.Medium}"
+                    Padding="14,12">
+                <StackPanel>
+                    <TextBlock x:Name="DetailTitle"
+                               Text="—"
+                               Style="{StaticResource Text.BodyStrong}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="DetailMeta"
+                               Style="{StaticResource Text.Caption}"
+                               Foreground="{DynamicResource Brush.TextMuted}"
+                               Margin="0,3,0,0"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <TextBlock Text="COMMAND"
+                               Style="{StaticResource Text.CaptionStrong}"
+                               Foreground="{DynamicResource Brush.TextMuted}"
+                               Margin="0,10,0,3" />
+                    <TextBox x:Name="DetailCommand"
+                             Style="{StaticResource TextBox.Modern}"
+                             FontFamily="{StaticResource Font.Mono}"
+                             FontSize="11"
+                             IsReadOnly="True"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             MaxHeight="72"
+                             AutomationProperties.Name="Command line" />
+
+                    <TextBlock Text="MESSAGE"
+                               Style="{StaticResource Text.CaptionStrong}"
+                               Foreground="{DynamicResource Brush.TextMuted}"
+                               Margin="0,8,0,3" />
+                    <TextBox x:Name="DetailMessage"
+                             Style="{StaticResource TextBox.Modern}"
+                             FontSize="12"
+                             IsReadOnly="True"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             MaxHeight="72"
+                             AutomationProperties.Name="Result message" />
+                </StackPanel>
+            </Border>
+
+            <!-- Footer -->
+            <Border Grid.Row="4"
+                    Background="{DynamicResource Brush.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,14"
+                    Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="HintText"
+                               Text="No operations recorded yet."
+                               Style="{StaticResource Text.Caption}"
+                               Foreground="{DynamicResource Brush.TextMuted}"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                        <Button x:Name="CopyButton"
+                                Style="{StaticResource Button.Secondary}"
+                                Content="Copy log"
+                                MinWidth="92"
+                                Click="Copy_Click"
+                                ToolTip="Copy the entries currently shown, for a bug report. Credentials stay hidden."
+                                AutomationProperties.Name="Copy operation log" />
+                        <Button x:Name="ClearButton"
+                                Style="{StaticResource Button.Secondary}"
+                                Content="Clear"
+                                MinWidth="76"
+                                Margin="8,0,0,0"
+                                Click="Clear_Click"
+                                ToolTip="Forget every entry recorded this session"
+                                AutomationProperties.Name="Clear operation log" />
+                        <Button Style="{StaticResource Button.Ghost}"
+                                Content="Close"
+                                MinWidth="88"
+                                Margin="8,0,0,0"
+                                IsCancel="True"
+                                Click="Close_Click"
+                                ToolTip="Close (Esc)"
+                                AutomationProperties.Name="Close operation log" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

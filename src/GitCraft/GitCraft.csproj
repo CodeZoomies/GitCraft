@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>GitCraft</AssemblyName>
+    <RootNamespace>GitCraft</RootNamespace>
+    <AssemblyTitle>GitCraft</AssemblyTitle>
+    <Product>GitCraft</Product>
+    <Description>GitCraft — a modern Git desktop client.</Description>
+    <Company>GitCraft</Company>
+    <Copyright>© 2026 GitCraft</Copyright>
+    <Version>1.6.0</Version>
+    <ApplicationIcon>Assets\GitCraft.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Assets\**\*" />
+    <Resource Include="Assets\**\*" />
+  </ItemGroup>
+
+</Project>

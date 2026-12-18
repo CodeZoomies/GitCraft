@@ -1,0 +1,29 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:GitCraft.ViewModels">
+
+    <!-- Visibility -->
+    <vm:BoolInvertConverter x:Key="Converters.InverseBool" />
+    <vm:BoolToVisibilityConverter x:Key="Converters.BoolToVisibility" />
+    <vm:InverseBoolToVisibilityConverter x:Key="Converters.InverseBoolToVisibility" />
+    <vm:NullToVisibilityConverter x:Key="Converters.NullToVisibility" />
+    <vm:InverseNullToVisibilityConverter x:Key="Converters.InverseNullToVisibility" />
+    <vm:CountToVisibilityConverter x:Key="Converters.CountToVisibility" />
+    <vm:StringEmptyToVisibilityConverter x:Key="Converters.StringEmptyToVisibility" />
+    <vm:IntervalSecondsConverter x:Key="Converters.IntervalSeconds" />
+    <vm:BoolToTextWrappingConverter x:Key="Converters.BoolToTextWrapping" />
+    <vm:BoolToHorizontalScrollBarVisibilityConverter x:Key="Converters.BoolToHorizontalScrollBarVisibility" />
+
+    <!-- Domain formatting -->
+    <vm:ChangeKindToForegroundConverter x:Key="Converters.ChangeKindForeground" />
+    <vm:ChangeKindToBackgroundConverter x:Key="Converters.ChangeKindBackground" />
+    <vm:DiffBackgroundConverter x:Key="Converters.DiffBackground" />
+    <vm:DiffForegroundConverter x:Key="Converters.DiffForeground" />
+    <vm:PathFileNameConverter x:Key="Converters.PathFileName" />
+    <vm:RefLabelConverter x:Key="Converters.RefLabel" />
+    <vm:GraphLaneBrushConverter x:Key="Converters.GraphLane" />
+    <vm:CommitResetRequestConverter x:Key="Converters.CommitResetRequest" />
+    <vm:SumCountConverter x:Key="Converters.SumCount" />
+    <vm:BranchSyncConverter x:Key="Converters.BranchSync" />
+
+</ResourceDictionary>

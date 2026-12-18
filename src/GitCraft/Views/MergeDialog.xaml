@@ -1,0 +1,166 @@
+<Window x:Class="GitCraft.Views.MergeDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Merge branch"
+        Width="510"
+        SizeToContent="Height"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{StaticResource Font.Ui}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Border Background="{DynamicResource Brush.Background}"
+            BorderBrush="{DynamicResource Brush.BorderStrong}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.Large}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable header -->
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="20,0,8,0"
+                    Background="Transparent"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE753;"
+                                   FontFamily="{StaticResource Font.Icons}"
+                                   FontSize="15"
+                                   Foreground="{DynamicResource Brush.Accent}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="Merge branch"
+                                   Style="{StaticResource Text.H3}"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Button Style="{StaticResource Button.Icon}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Click="Cancel_Click"
+                            ToolTip="Cancel (Esc)">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Body -->
+            <StackPanel Grid.Row="1" Margin="20,4,20,18">
+                <TextBlock Text="SOURCE → TARGET" Style="{StaticResource Text.CaptionStrong}" />
+                <Border Background="{DynamicResource Brush.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Brush.Border}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource Radius.Medium}"
+                        Padding="10,7"
+                        Margin="0,6,0,0">
+                    <TextBlock x:Name="SummaryText"
+                               Style="{StaticResource Text.CaptionStrong}"
+                               Foreground="{DynamicResource Brush.TextSecondary}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </Border>
+
+                <TextBlock Text="HOW TO COMBINE THEM" Style="{StaticResource Text.CaptionStrong}" Margin="0,18,0,0" />
+
+                <RadioButton x:Name="MergeRadio"
+                             GroupName="MergeAction"
+                             IsChecked="True"
+                             Margin="0,10,0,0"
+                             Checked="Action_Checked"
+                             AutomationProperties.Name="Merge commit">
+                    <StackPanel>
+                        <TextBlock Text="Merge commit" Style="{StaticResource Text.BodyStrong}" />
+                        <TextBlock x:Name="MergeDetail"
+                                   Style="{StaticResource Text.Caption}"
+                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </RadioButton>
+
+                <RadioButton x:Name="SquashRadio"
+                             GroupName="MergeAction"
+                             Margin="0,12,0,0"
+                             Checked="Action_Checked"
+                             AutomationProperties.Name="Squash">
+                    <StackPanel>
+                        <TextBlock Text="Squash" Style="{StaticResource Text.BodyStrong}" />
+                        <TextBlock Style="{StaticResource Text.Caption}"
+                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                   TextWrapping="Wrap"
+                                   Text="Combine the changes into the index as a single commit to review and commit yourself." />
+                    </StackPanel>
+                </RadioButton>
+
+                <RadioButton x:Name="NoCommitRadio"
+                             GroupName="MergeAction"
+                             Margin="0,12,0,0"
+                             Checked="Action_Checked"
+                             AutomationProperties.Name="Merge without committing">
+                    <StackPanel>
+                        <TextBlock Text="Merge without committing" Style="{StaticResource Text.BodyStrong}" />
+                        <TextBlock Style="{StaticResource Text.Caption}"
+                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                   TextWrapping="Wrap"
+                                   Text="Stage the merge result without creating a commit yet." />
+                    </StackPanel>
+                </RadioButton>
+
+                <RadioButton x:Name="RebaseRadio"
+                             GroupName="MergeAction"
+                             Margin="0,12,0,0"
+                             Checked="Action_Checked"
+                             AutomationProperties.Name="Rebase source branch onto current branch">
+                    <StackPanel>
+                        <TextBlock Text="Rebase source onto current" Style="{StaticResource Text.BodyStrong}" />
+                        <TextBlock x:Name="RebaseDetail"
+                                   Style="{StaticResource Text.Caption}"
+                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </RadioButton>
+
+                <TextBlock x:Name="RebaseRemoteNote"
+                           Style="{StaticResource Text.Caption}"
+                           Foreground="{DynamicResource Brush.Warning}"
+                           Margin="26,6,0,0"
+                           Visibility="Collapsed"
+                           Text="Rebasing needs a local source branch, so it is not available for remote branches." />
+            </StackPanel>
+
+            <!-- Footer -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource Brush.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,14">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource Button.Ghost}"
+                            Content="Cancel"
+                            IsCancel="True"
+                            MinWidth="88"
+                            Click="Cancel_Click"
+                            ToolTip="Cancel (Esc)" />
+                    <Button x:Name="ConfirmButton"
+                            Style="{StaticResource Button.Primary}"
+                            Content="Merge"
+                            IsDefault="True"
+                            MinWidth="126"
+                            Margin="10,0,0,0"
+                            Click="Confirm_Click"
+                            ToolTip="Apply the chosen action (Enter)" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

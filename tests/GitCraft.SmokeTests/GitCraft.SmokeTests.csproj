@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>GitCraft.Smoke</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Link the engine sources so the harness exercises the exact code the app ships. -->
+    <Compile Include="..\..\src\GitCraft\Models\GitModels.cs" Link="Shared\GitModels.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\IGitService.cs" Link="Shared\IGitService.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\GitCommandRunner.cs" Link="Shared\GitCommandRunner.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\OperationLog.cs" Link="Shared\OperationLog.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\GitService.cs" Link="Shared\GitService.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\CommitGraphLayout.cs" Link="Shared\CommitGraphLayout.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\DiffParser.cs" Link="Shared\DiffParser.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\ConflictParser.cs" Link="Shared\ConflictParser.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\WorktreeParser.cs" Link="Shared\WorktreeParser.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\SubmoduleParser.cs" Link="Shared\SubmoduleParser.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\LfsPointerParser.cs" Link="Shared\LfsPointerParser.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\DiffSideBySideLayout.cs" Link="Shared\DiffSideBySideLayout.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\DiffImageParser.cs" Link="Shared\DiffImageParser.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\CommitTemplateResolver.cs" Link="Shared\CommitTemplateResolver.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\CommitFileTreeBuilder.cs" Link="Shared\CommitFileTreeBuilder.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\ExternalEditorLauncher.cs" Link="Shared\ExternalEditorLauncher.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\RecentRepositoriesStore.cs" Link="Shared\RecentRepositoriesStore.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\RepositoryFolderBrowser.cs" Link="Shared\RepositoryFolderBrowser.cs" />
+    <Compile Include="..\..\src\GitCraft\Models\AppSettings.cs" Link="Shared\AppSettings.cs" />
+    <!-- The harness rebuilds the demo lab from the same script humans use. -->
+    <None Include="..\..\tools\create-demo-repo.ps1" Link="tools\create-demo-repo.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
