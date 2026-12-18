@@ -1,20 +1,63 @@
 name: Release
 
+# Every merge into main publishes release v<Version> from
+# src/GitCraft/GitCraft.csproj. The "Version bump" CI check makes each PR raise
+# that version; if the version already has a release, this workflow skips.
+# To retry a failed release: Actions > Release > Run workflow (on main).
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
+  version:
+    name: Read version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read <Version> and look for an existing release
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/GitCraft/GitCraft.csproj | head -n 1)
+          if [ -z "$version" ]; then
+            echo "::error::No <Version> found in src/GitCraft/GitCraft.csproj."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::Release v$version already exists; nothing to release. Bump <Version> to publish a new release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing v$version."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    name: Build ${{ matrix.rid }}
+    needs: version
+    if: needs.version.outputs.release == 'true'
     runs-on: windows-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: true
       matrix:
         rid: [win-x64, win-arm64]
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -22,12 +65,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-
-      - name: Derive version from tag
-        shell: pwsh
-        run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
-          "VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Build
         run: dotnet build GitCraft.sln -c Release --nologo
@@ -48,33 +85,42 @@ jobs:
           -p:Version=${{ env.VERSION }}
           -o publish/${{ matrix.rid }}
 
-      - name: Zip
+      - name: Bundle unblock scripts and zip
         shell: pwsh
         run: |
-          Compress-Archive -Path "publish/${{ matrix.rid }}/*" -DestinationPath "GitCraft-${{ github.ref_name }}-${{ matrix.rid }}.zip"
+          $out = "publish/${{ matrix.rid }}"
+          Copy-Item tools/unblock.ps1 (Join-Path $out 'Unblock-GitCraft.ps1')
+          Copy-Item tools/Unblock-GitCraft.cmd $out
+          Compress-Archive -Path "$out/*" -DestinationPath "GitCraft-v$env:VERSION-${{ matrix.rid }}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GitCraft-${{ github.ref_name }}-${{ matrix.rid }}
-          path: GitCraft-${{ github.ref_name }}-${{ matrix.rid }}.zip
+          name: GitCraft-v${{ env.VERSION }}-${{ matrix.rid }}
+          path: GitCraft-v${{ env.VERSION }}-${{ matrix.rid }}.zip
           if-no-files-found: error
 
   release:
-    needs: build
+    name: Publish release
+    needs: [version, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: v${{ needs.version.outputs.version }}
 
     steps:
-      - uses: actions/checkout@v4
-
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - uses: softprops/action-gh-release@v2
-        with:
-          name: GitCraft ${{ github.ref_name }}
-          files: |
-            dist/*.zip
-          generate_release_notes: true
-          fail_on_unmatched_files: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$TAG" dist/*.zip
+          --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA"
+          --title "GitCraft $TAG"
+          --generate-notes
