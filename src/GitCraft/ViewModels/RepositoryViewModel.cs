@@ -71,6 +71,8 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     private bool _isCommitFileTreeView;
     private bool _isUnstagedSectionExpanded = true;
     private bool _isStagedSectionExpanded = true;
+    private bool _isStashesSectionExpanded;
+    private bool _isTagsSectionExpanded;
     private string _commitFilter = string.Empty;
 
     // History paging/filter state. _historyLimit is how many commits the History list asks git
@@ -1367,6 +1369,24 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     {
         get => _isStagedSectionExpanded;
         set => SetField(ref _isStagedSectionExpanded, value);
+    }
+
+    /// <summary>
+    /// Whether the sidebar's Stashes section is expanded; starts collapsed. The sidebar lists are
+    /// not virtualized, so every row of an expanded section is rebuilt each time this tab is
+    /// selected: keeping long lists collapsed is what keeps tab switching instant.
+    /// </summary>
+    public bool IsStashesSectionExpanded
+    {
+        get => _isStashesSectionExpanded;
+        set => SetField(ref _isStashesSectionExpanded, value);
+    }
+
+    /// <summary>Whether the sidebar's Tags section is expanded; starts collapsed (see <see cref="IsStashesSectionExpanded"/>).</summary>
+    public bool IsTagsSectionExpanded
+    {
+        get => _isTagsSectionExpanded;
+        set => SetField(ref _isTagsSectionExpanded, value);
     }
 
     /// <summary>
@@ -4374,6 +4394,10 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
             }
 
             await LoadSnapshotPreservingSelectionAsync();
+
+            // The changes just left the working tree: show where they went. Stash lists stay
+            // short, so expanding costs nothing (Tags is left as is; it is the long list).
+            IsStashesSectionExpanded = true;
             SetStatus(
                 hasUntracked ? "Stashed changes (including untracked files)" : "Stashed changes",
                 isError: false);

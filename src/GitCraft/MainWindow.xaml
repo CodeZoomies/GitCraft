@@ -947,11 +947,34 @@
 
                             <!-- Stashes -->
                             <Grid Margin="8,14,8,4">
-                                <TextBlock Style="{StaticResource Text.CaptionStrong}"
-                                           Foreground="{DynamicResource Brush.TextMuted}"
-                                           VerticalAlignment="Center">
-                                    <Run Text="STASHES (" /><Run Text="{Binding Stashes.Count, Mode=OneWay}" /><Run Text=")" />
-                                </TextBlock>
+                                <ToggleButton Style="{StaticResource Section.HeaderToggle}"
+                                              IsChecked="{Binding IsStashesSectionExpanded, Mode=TwoWay}"
+                                              VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding Stashes.Count, StringFormat='Stashes ({0}) section'}"
+                                              ToolTip="Show or hide stashes">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource Font.Icons}"
+                                                   FontSize="10"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xE70D;" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsStashesSectionExpanded}" Value="False">
+                                                            <Setter Property="Text" Value="&#xE76C;" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Text.CaptionStrong}"
+                                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                                   VerticalAlignment="Center">
+                                            <Run Text="STASHES (" /><Run Text="{Binding Stashes.Count, Mode=OneWay}" /><Run Text=")" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </ToggleButton>
                                 <Button Style="{StaticResource Button.Icon}"
                                         Width="22" Height="22"
                                         HorizontalAlignment="Right"
@@ -966,12 +989,23 @@
 
                             <ListBox x:Name="StashList"
                                      AutomationProperties.Name="Stashes"
-                                     ItemsSource="{Binding Stashes}"
-                                     Style="{StaticResource ListBox.Modern}"
                                      BorderThickness="0"
+                                     Visibility="{Binding IsStashesSectionExpanded, Converter={StaticResource Converters.BoolToVisibility}}"
                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      MouseDoubleClick="StashList_MouseDoubleClick">
+                                <ListBox.Style>
+                                    <!-- Collapsed drops the items too: a non-virtualized panel shown once would
+                                         otherwise rebuild every row on each tab switch even while hidden. -->
+                                    <Style TargetType="ListBox" BasedOn="{StaticResource ListBox.Modern}">
+                                        <Setter Property="ItemsSource" Value="{Binding Stashes}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsStashesSectionExpanded}" Value="False">
+                                                <Setter Property="ItemsSource" Value="{x:Null}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.Style>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel />
@@ -1076,11 +1110,34 @@
 
                             <!-- Tags -->
                             <Grid Margin="8,14,8,4">
-                                <TextBlock Style="{StaticResource Text.CaptionStrong}"
-                                           Foreground="{DynamicResource Brush.TextMuted}"
-                                           VerticalAlignment="Center">
-                                    <Run Text="TAGS (" /><Run Text="{Binding Tags.Count, Mode=OneWay}" /><Run Text=")" />
-                                </TextBlock>
+                                <ToggleButton Style="{StaticResource Section.HeaderToggle}"
+                                              IsChecked="{Binding IsTagsSectionExpanded, Mode=TwoWay}"
+                                              VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding Tags.Count, StringFormat='Tags ({0}) section'}"
+                                              ToolTip="Show or hide tags">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource Font.Icons}"
+                                                   FontSize="10"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xE70D;" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsTagsSectionExpanded}" Value="False">
+                                                            <Setter Property="Text" Value="&#xE76C;" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Text.CaptionStrong}"
+                                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                                   VerticalAlignment="Center">
+                                            <Run Text="TAGS (" /><Run Text="{Binding Tags.Count, Mode=OneWay}" /><Run Text=")" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </ToggleButton>
                                 <Button Style="{StaticResource Button.Icon}"
                                         Width="22" Height="22"
                                         HorizontalAlignment="Right"
@@ -1095,12 +1152,23 @@
 
                             <ListBox x:Name="TagList"
                                      AutomationProperties.Name="Tags"
-                                     ItemsSource="{Binding Tags}"
-                                     Style="{StaticResource ListBox.Modern}"
                                      BorderThickness="0"
+                                     Visibility="{Binding IsTagsSectionExpanded, Converter={StaticResource Converters.BoolToVisibility}}"
                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      MouseDoubleClick="TagList_MouseDoubleClick">
+                                <ListBox.Style>
+                                    <!-- Collapsed drops the items too: a non-virtualized panel shown once would
+                                         otherwise rebuild every row on each tab switch even while hidden. -->
+                                    <Style TargetType="ListBox" BasedOn="{StaticResource ListBox.Modern}">
+                                        <Setter Property="ItemsSource" Value="{Binding Tags}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsTagsSectionExpanded}" Value="False">
+                                                <Setter Property="ItemsSource" Value="{x:Null}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.Style>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel />

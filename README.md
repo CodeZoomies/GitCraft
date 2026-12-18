@@ -50,7 +50,7 @@ changes, commit, push, pull and branch — without leaving the app.
   **Changes** tab, then **Continue** becomes enabled and finishes the operation with its default commit
   message; **Abort** (after a confirmation) cancels it and restores the repository to its state from
   before the operation started.
-- **Stashes** — a `STASHES` sidebar section lists your stashes; stash all changes (including untracked
+- **Stashes** — a `STASHES` sidebar section (collapsed by default; click its header to expand) lists your stashes; stash all changes (including untracked
   files) with an optional message, apply/pop a stash (double-click applies), and drop stashes.
   Right-click a stash (or hover and choose **View**) to open its details: the message and branch it was
   saved on, one chip per saved file with the unified diff — including files that were untracked when
@@ -58,7 +58,8 @@ changes, commit, push, pull and branch — without leaving the app.
   or **Create branch from stash…**, which creates a branch at the commit the stash was based on, checks
   it out and applies the stash there (a clean apply removes the stash entry; if the stash cannot be
   applied, the new branch stays checked out and the stash is kept, and the message says so).
-- **Tags** — a `TAGS` sidebar section lists local tags (annotated ones with their message), double-click to
+- **Tags** — a `TAGS` sidebar section (collapsed by default, so tab switching stays instant in repositories
+  with many tags; click its header to expand) lists local tags (annotated ones with their message), double-click to
   check out the tag’s commit detached, and right-click to create a branch there, push the tag to the remote,
   copy its name or delete it. Create lightweight or annotated tags at `HEAD` or at any commit from the
   History context menu, with a suggested next semantic version.
