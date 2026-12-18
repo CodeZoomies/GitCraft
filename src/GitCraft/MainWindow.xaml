@@ -950,11 +950,11 @@
                                 <ToggleButton Style="{StaticResource Section.HeaderToggle}"
                                               IsChecked="{Binding IsStashesSectionExpanded, Mode=TwoWay}"
                                               VerticalAlignment="Center"
-                                              AutomationProperties.Name="Toggle stashes"
+                                              AutomationProperties.Name="{Binding Stashes.Count, StringFormat='Stashes ({0}) section'}"
                                               ToolTip="Show or hide stashes">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="{StaticResource Font.Icons}"
-                                                   FontSize="9"
+                                                   FontSize="10"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,6,0">
                                             <TextBlock.Style>
@@ -1113,11 +1113,11 @@
                                 <ToggleButton Style="{StaticResource Section.HeaderToggle}"
                                               IsChecked="{Binding IsTagsSectionExpanded, Mode=TwoWay}"
                                               VerticalAlignment="Center"
-                                              AutomationProperties.Name="Toggle tags"
+                                              AutomationProperties.Name="{Binding Tags.Count, StringFormat='Tags ({0}) section'}"
                                               ToolTip="Show or hide tags">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="{StaticResource Font.Icons}"
-                                                   FontSize="9"
+                                                   FontSize="10"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,6,0">
                                             <TextBlock.Style>

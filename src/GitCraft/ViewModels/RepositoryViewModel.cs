@@ -4394,6 +4394,10 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
             }
 
             await LoadSnapshotPreservingSelectionAsync();
+
+            // The changes just left the working tree: show where they went. Stash lists stay
+            // short, so expanding costs nothing (Tags is left as is; it is the long list).
+            IsStashesSectionExpanded = true;
             SetStatus(
                 hasUntracked ? "Stashed changes (including untracked files)" : "Stashed changes",
                 isError: false);
