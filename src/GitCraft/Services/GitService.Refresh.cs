@@ -65,9 +65,6 @@ public sealed partial class GitService
     private readonly ConcurrentDictionary<string, RefreshCache> _refreshCaches =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly ConcurrentDictionary<string, byte> _commitGraphChecked =
-        new(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>Directories that never change for an open repository.</summary>
     private sealed record RepositoryPaths(string TopLevel, string GitDir, string CommonDir);
 
@@ -287,71 +284,6 @@ public sealed partial class GitService
             Commits = commits,
             LfsFiles = lfsFiles
         };
-    }
-
-    public async Task<bool> EnsureCommitGraphAsync(string root, CancellationToken cancellationToken = default)
-    {
-        if (GetWorkingDirectory(root) is null)
-        {
-            return false;
-        }
-
-        var paths = await GetRepositoryPathsAsync(root, cancellationToken).ConfigureAwait(false);
-        if (paths is null || !_commitGraphChecked.TryAdd(paths.CommonDir, 0))
-        {
-            return false;
-        }
-
-        try
-        {
-            var objectInfo = Path.Combine(paths.CommonDir, "objects", "info");
-            if (File.Exists(Path.Combine(objectInfo, "commit-graph"))
-                || Directory.Exists(Path.Combine(objectInfo, "commit-graphs")))
-            {
-                return false;
-            }
-
-            // Shallow clones do not use a commit-graph, so writing one would be wasted work.
-            if (File.Exists(Path.Combine(paths.CommonDir, "shallow")))
-            {
-                return false;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return false;
-        }
-
-        // Respect a repository (or user) that turned the commit-graph off on purpose.
-        var setting = await RunAsync(
-                root,
-                new[] { "config", "--type=bool", "--get", "core.commitGraph" },
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (setting.Succeeded && string.Equals(setting.StdOut.Trim(), "false", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        // A repository without commits has nothing to index.
-        var head = await RunAsync(root, new[] { "rev-parse", "--verify", "-q", "HEAD" }, cancellationToken)
-            .ConfigureAwait(false);
-        if (!head.Succeeded)
-        {
-            return false;
-        }
-
-        // A local cache, never pushed: generation numbers let --topo-order, rev-list counts and
-        // merge-base stop early instead of walking all of history, and --changed-paths adds the
-        // Bloom filters that speed up path-limited history. Large repositories take a while to
-        // index, hence the generous timeout; the command runs once per repository per session.
-        var result = await RunAsync(
-                root,
-                new[] { "commit-graph", "write", "--reachable", "--changed-paths" },
-                cancellationToken,
-                TimeSpan.FromMinutes(30))
-            .ConfigureAwait(false);
-        return result.Succeeded;
     }
 
     /// <summary>

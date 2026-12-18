@@ -599,11 +599,6 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
                 opened = true;
                 SetStatus($"Opened {RepoName}", isError: false);
                 NotifyAllProperties();
-
-                // Large repositories without a commit-graph walk all of history for every log
-                // and ahead/behind count. Build the (local, never pushed) cache in the
-                // background; refreshes get faster once it exists. Failures are irrelevant.
-                _ = EnsureCommitGraphInBackgroundAsync(root);
             }
         }
         catch (OperationCanceledException)
@@ -635,18 +630,6 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     }
 
     public bool HasRepository => !string.IsNullOrEmpty(_repositoryRoot) && _info is not null;
-
-    private async Task EnsureCommitGraphInBackgroundAsync(string root)
-    {
-        try
-        {
-            await Task.Run(() => _git.EnsureCommitGraphAsync(root));
-        }
-        catch
-        {
-            // Only a speed-up: a failure leaves the repository exactly as it was.
-        }
-    }
 
     /// <summary>
     /// Silently reloads the repository for the auto-refresh timer. Unlike a user refresh this

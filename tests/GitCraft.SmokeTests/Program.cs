@@ -5220,23 +5220,6 @@ internal static class Program
             AssertSame("refs/heads/bulk/0849", branches.Single(b => b.Name == "bulk/0850").ParentFullName);
         });
 
-        await Test("Refresh: commit-graph is written once when missing", async () =>
-        {
-            var repoPath = NewTempRepo(baseDir, "gitcraft-refresh-commit-graph");
-            Assert(!await _git.EnsureCommitGraphAsync(repoPath), "an empty repository needs no commit-graph");
-
-            var graphRepo = NewTempRepo(baseDir, "gitcraft-refresh-commit-graph-2");
-            await CommitFileAsync(graphRepo, "a.txt", "1\n", "one");
-            await CommitFileAsync(graphRepo, "a.txt", "2\n", "two");
-            var graphFile = Path.Combine(graphRepo, ".git", "objects", "info", "commit-graph");
-            if (File.Exists(graphFile)) File.Delete(graphFile);
-
-            Assert(await _git.EnsureCommitGraphAsync(graphRepo), "the commit-graph should be written");
-            Assert(File.Exists(graphFile), "commit-graph file on disk");
-            Assert(!await _git.EnsureCommitGraphAsync(graphRepo), "second call in the same session does nothing");
-            RunGit(graphRepo, "commit-graph", "verify");
-        });
-
         Console.WriteLine();
         Console.WriteLine($"Passed: {_passed}   Failed: {_failed}");
         return _failed == 0 ? 0 : 1;

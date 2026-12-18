@@ -68,15 +68,6 @@ public interface IGitService
         HistoryQuery query,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Writes a commit-graph file (<c>git commit-graph write --reachable --changed-paths</c>)
-    /// when the repository has none, at most once per repository per session. It is a local
-    /// cache that makes history, ahead/behind counts and branch parentage much faster on large
-    /// repositories. Skipped for shallow clones, empty repositories and when
-    /// <c>core.commitGraph</c> is false. True when a file was written.
-    /// </summary>
-    Task<bool> EnsureCommitGraphAsync(string root, CancellationToken cancellationToken = default);
-
     /// <summary>Loads info, changes, branches and commits in one pass. Never throws for a valid repo.</summary>
     Task<RepositorySnapshot> GetSnapshotAsync(
         string root,
