@@ -330,6 +330,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => _updateTimer?.Stop();
     }
 
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(23);
     private DateTime _lastUpdateCheckUtc = DateTime.MinValue;
 
     private async Task RunUpdateCheckAsync(bool manual)
@@ -347,7 +348,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (DateTime.UtcNow - _lastUpdateCheckUtc < TimeSpan.FromHours(23)) return;
+            if (DateTime.UtcNow - _lastUpdateCheckUtc < UpdateCheckInterval) return;
         }
 
         _updateCheckRunning = true;
@@ -355,6 +356,7 @@ public partial class MainWindow : Window
         try
         {
             var release = await _updateService.CheckAsync();
+            // Stamped only when GitHub answered: a failed check must not wait a whole day.
             _lastUpdateCheckUtc = DateTime.UtcNow;
 
             if (release is null)
@@ -370,6 +372,9 @@ public partial class MainWindow : Window
         }
         catch
         {
+            // Offline or rate limited: try again in about an hour, not on the next minute tick
+            // (GitHub's unauthenticated limit is shared by everyone behind the same address).
+            _lastUpdateCheckUtc = DateTime.UtcNow - UpdateCheckInterval + TimeSpan.FromHours(1);
             SetUpdateStatus(manual ? "Couldn't reach GitHub. Check your connection and try again." : null);
         }
         finally

@@ -64,8 +64,10 @@ public sealed class UpdateService
 
     /// <summary>
     /// Asks GitHub for the latest release. Returns it when it is newer than the running version
-    /// and has a zip for this machine; null otherwise, including on any network or API error
-    /// (offline, rate limited). Never throws except for cancellation.
+    /// and has a zip for this machine, and null when there is nothing newer (or no release at
+    /// all). Throws <see cref="UpdateException"/> when GitHub could not be asked: offline, a
+    /// timeout, rate limited (403/429) or a server error, so a failed check is never reported
+    /// as "up to date".
     /// </summary>
     public async Task<UpdateRelease?> CheckAsync(CancellationToken cancellationToken = default)
     {
@@ -79,7 +81,11 @@ public sealed class UpdateService
             request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
 
             using var response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode != HttpStatusCode.OK) return null;
+            if (response.StatusCode == HttpStatusCode.NotFound) return null; // no release published yet
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                throw new UpdateException($"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase}.");
+            }
 
             var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             return UpdateReleaseParser.ParseLatest(json, CurrentVersion, runtime);
@@ -88,9 +94,14 @@ public sealed class UpdateService
         {
             throw;
         }
-        catch
+        catch (UpdateException)
         {
-            return null;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Offline, DNS, TLS, or the client's timeout (a cancellation nobody asked for).
+            throw new UpdateException($"GitHub could not be reached: {ex.Message}");
         }
     }
 
