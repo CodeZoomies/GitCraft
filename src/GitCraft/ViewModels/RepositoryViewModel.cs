@@ -2801,12 +2801,79 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// The worktree, other than this tab's folder, that has <paramref name="branchName"/> checked
+    /// out; null when there is none (or worktrees cannot be listed — git's own refusal then explains).
+    /// </summary>
+    private async Task<WorktreeInfo?> FindOtherWorktreeForBranchAsync(string root, string branchName)
+    {
+        try
+        {
+            var worktrees = await _git.GetWorktreesAsync(root);
+            return worktrees.FirstOrDefault(w =>
+                string.Equals(w.Branch, branchName, StringComparison.Ordinal)
+                && !SameFolder(w.Path, root));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Git refuses to check out or delete a branch that another worktree has checked out, with an
+    /// error that does not say what to do. Catch that up front and offer the way out: open that
+    /// worktree as a tab, or prune it when its folder is gone. Returns true when the action can go on.
+    /// </summary>
+    private async Task<bool> EnsureBranchNotInOtherWorktreeAsync(string root, string branchName, bool deleting)
+    {
+        var worktree = await FindOtherWorktreeForBranchAsync(root, branchName);
+        if (worktree is null) return true;
+
+        var verb = deleting ? "deleted" : "checked out here";
+
+        if (worktree.IsPrunable)
+        {
+            var prune = await _dialogs.ConfirmAsync(
+                "Branch held by a missing worktree",
+                $"\"{branchName}\" cannot be {verb}: it is checked out in a worktree whose folder no longer "
+                + $"exists ('{worktree.Path}').\n\n"
+                + "Prune worktrees to clear that stale record, then continue?",
+                "Prune worktrees");
+            if (!prune) return false;
+
+            await PruneWorktreesAsync();
+            return await FindOtherWorktreeForBranchAsync(root, branchName) is null;
+        }
+
+        var advice = deleting
+            ? "Open that worktree and switch it to another branch, then delete the branch. "
+              + "If you no longer need the worktree, remove it from Worktrees instead; that frees the branch too."
+            : "Open that worktree to work on the branch there, or remove the worktree from Worktrees "
+              + "to check the branch out here.";
+
+        SetStatus($"\"{branchName}\" is checked out in the worktree at '{worktree.Path}'.", isError: true);
+        var open = await _dialogs.ConfirmAsync(
+            "Branch is checked out in another worktree",
+            $"\"{branchName}\" cannot be {verb}: it is checked out in the worktree at '{worktree.Path}'. "
+            + "A branch can be checked out in only one worktree at a time.\n\n"
+            + advice,
+            "Open worktree");
+        if (open && worktree.CanOpen)
+        {
+            OpenRepositoryRequested?.Invoke(this, worktree.Path);
+        }
+
+        return false;
+    }
+
     private async Task CheckoutBranchAsync(BranchInfo? branch)
     {
         var root = _repositoryRoot;
         if (branch is null || root is null || IsBusy) return;
 
         var targetName = branch.IsRemote ? LocalNameForRemote(branch.Name) : branch.Name;
+        if (!await EnsureBranchNotInOtherWorktreeAsync(root, targetName, deleting: false)) return;
 
         await RunBusyAsync($"Checking out {targetName}…", async () =>
         {
@@ -2883,6 +2950,8 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
         }
 
         var isRemote = branch.IsRemote;
+        if (!isRemote && !await EnsureBranchNotInOtherWorktreeAsync(root, branch.Name, deleting: true)) return;
+
         var confirmed = await _dialogs.ConfirmAsync(
             isRemote ? "Delete remote branch" : "Delete branch",
             isRemote
