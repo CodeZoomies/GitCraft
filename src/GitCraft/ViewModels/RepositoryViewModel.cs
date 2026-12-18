@@ -71,6 +71,8 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     private bool _isCommitFileTreeView;
     private bool _isUnstagedSectionExpanded = true;
     private bool _isStagedSectionExpanded = true;
+    private bool _isLocalBranchesSectionExpanded = true;
+    private bool _isRemoteBranchesSectionExpanded = true;
     private bool _isStashesSectionExpanded;
     private bool _isTagsSectionExpanded;
     private string _commitFilter = string.Empty;
@@ -1369,6 +1371,20 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
     {
         get => _isStagedSectionExpanded;
         set => SetField(ref _isStagedSectionExpanded, value);
+    }
+
+    /// <summary>Whether the sidebar's Local branches section is expanded; starts expanded.</summary>
+    public bool IsLocalBranchesSectionExpanded
+    {
+        get => _isLocalBranchesSectionExpanded;
+        set => SetField(ref _isLocalBranchesSectionExpanded, value);
+    }
+
+    /// <summary>Whether the sidebar's Remote branches section is expanded; starts expanded.</summary>
+    public bool IsRemoteBranchesSectionExpanded
+    {
+        get => _isRemoteBranchesSectionExpanded;
+        set => SetField(ref _isRemoteBranchesSectionExpanded, value);
     }
 
     /// <summary>
