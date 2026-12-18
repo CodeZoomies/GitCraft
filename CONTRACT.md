@@ -846,6 +846,10 @@ Behavior expectations:
   disabled or set to 5/10/15/30/60 seconds. A `DispatcherTimer` polls only the active repository and calls
   `AutoRefreshAsync`, which skips when a user operation is running, does not raise the busy overlay, and does
   not reload the open diff (so reading and scrolling are not interrupted). Preference changes persist at once.
+  Auto-refresh and background fetch do no work while another application is active (or GitCraft is
+  minimized); when GitCraft is activated again it refreshes once immediately and runs a fetch that fell due
+  meanwhile. A fetch due while a refresh runs waits for it instead of being skipped. Snapshots reuse
+  branches, tags, stashes and history while the refs, HEAD and stash list are unchanged.
   `ShowRemoteBranches` (default on) is also persisted: when enabled the History log includes
   `--remotes`, so remote-tracking branches keep their lanes and merge points; toggling it refreshes every
   open repository immediately.

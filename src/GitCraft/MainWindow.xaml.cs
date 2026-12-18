@@ -38,14 +38,29 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-        // Background refresh and fetch pause while GitCraft is not the active window
-        // (minimizing deactivates it as well) and catch up when it comes back.
-        Activated += (_, _) => _viewModel.SetWindowActive(true);
-        Deactivated += (_, _) => _viewModel.SetWindowActive(false);
+        // Background refresh and fetch pause while another application is in front (minimizing
+        // counts too) and catch up when GitCraft comes back. Application-level activation, not
+        // the window's own: GitCraft's modal dialogs deactivate this window, and treating each
+        // dialog close as "came back" would start a refresh and a due fetch right as the
+        // dialog's operation begins.
+        var application = Application.Current;
+        EventHandler onAppActivated = (_, _) => _viewModel.SetWindowActive(true);
+        EventHandler onAppDeactivated = (_, _) => _viewModel.SetWindowActive(false);
+        if (application is not null)
+        {
+            application.Activated += onAppActivated;
+            application.Deactivated += onAppDeactivated;
+        }
 
         ThemeManager.ThemeChanged += OnThemeChanged;
         Closed += (_, _) =>
         {
+            if (application is not null)
+            {
+                application.Activated -= onAppActivated;
+                application.Deactivated -= onAppDeactivated;
+            }
+
             ThemeManager.ThemeChanged -= OnThemeChanged;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             DetachWatchedRepository();

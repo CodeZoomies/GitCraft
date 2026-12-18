@@ -1144,7 +1144,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Called by the window when it gains or loses activation (minimizing deactivates it too).
+    /// Called when GitCraft as a whole gains or loses activation (minimizing deactivates it too;
+    /// moving between GitCraft's own windows and dialogs does not).
     /// While GitCraft is in the background the timers keep ticking but do no work: nobody is
     /// looking, so there is nothing to keep fresh and no reason to contact the server. Coming
     /// back catches up once, immediately, instead of waiting for the next tick.
