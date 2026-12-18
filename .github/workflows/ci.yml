@@ -1,9 +1,12 @@
 name: CI
 
-# Runs on every pull request targeting main. Both jobs are required status
-# checks (see tools/apply-github-rulesets.ps1):
-#   - "PR source branch"        pull requests into main must come from a
-#                               feature/* branch (in this repo or in a fork)
+# Runs on every pull request targeting main:
+#   - "PR source branch"        pull requests into main may come from any
+#                               branch except main (in this repo or a fork)
+#   - "Version bump"            <Version> in src/GitCraft/GitCraft.csproj must
+#                               be raised and not yet released, because every
+#                               merge into main publishes a release
+#                               (.github/workflows/release.yml)
 #   - "Build and smoke tests"   the solution builds and the smoke suite passes
 on:
   pull_request:
@@ -23,19 +26,44 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require a feature/* source branch
+      - name: Reject main as the source branch
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          case "$HEAD_REF" in
-            feature/*)
-              echo "Source branch '$HEAD_REF' is allowed."
-              ;;
-            *)
-              echo "::error::Pull requests into main must come from a feature/* branch (got '$HEAD_REF')."
-              exit 1
-              ;;
-          esac
+          if [ "$HEAD_REF" = "main" ]; then
+            echo "::error::Pull requests into main cannot come from a branch named main. Create a branch (e.g. feature/my-change) and open the PR from it."
+            exit 1
+          fi
+          echo "Source branch '$HEAD_REF' is allowed."
+
+  version-bump:
+    name: Version bump
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require a raised, unreleased version
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          read_version() { sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' | head -n 1; }
+          version=$(read_version < src/GitCraft/GitCraft.csproj)
+          if [ -z "$version" ]; then
+            echo "::error::No <Version> found in src/GitCraft/GitCraft.csproj."
+            exit 1
+          fi
+          git fetch --quiet --depth=1 origin "$BASE_REF"
+          base_version=$(git show "origin/$BASE_REF:src/GitCraft/GitCraft.csproj" | read_version)
+          if [ "$version" = "$base_version" ]; then
+            echo "::error file=src/GitCraft/GitCraft.csproj::<Version> is still $version, the same as $BASE_REF. Bump it: merging this PR publishes release v<Version>."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "::error file=src/GitCraft/GitCraft.csproj::Version $version is already released. Bump <Version>: merging this PR publishes release v<Version>."
+            exit 1
+          fi
+          echo "Merging this PR will release v$version (main is at $base_version)."
 
   build:
     name: Build and smoke tests

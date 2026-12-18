@@ -174,9 +174,13 @@ It removes the downloaded-from-the-internet mark from the files; no admin rights
 
 ## Releasing
 
-Releases are built locally, without GitHub Actions: run `pwsh tools/release.ps1` (or `/release` in Claude Code)
-from a clean, pushed `main`. It builds, runs the smoke tests, publishes win-x64 and win-arm64, bundles the
-unblock scripts and creates the GitHub release with the `gh` CLI.
+`main` is protected: changes land only through pull requests, and only the maintainer can merge them. Every pull
+request bumps `<Version>` in `src/GitCraft/GitCraft.csproj` (the `Version bump` check enforces it). Merging into
+`main` runs the Release workflow (`.github/workflows/release.yml`), which builds, runs the smoke tests, publishes
+win-x64 and win-arm64, bundles the unblock scripts and creates release `v<Version>`.
+
+If the workflow fails, re-run it from the Actions tab. As a last resort, `pwsh tools/release.ps1` builds and
+publishes the same release locally from an up-to-date `main`.
 
 ## Requirements
 
