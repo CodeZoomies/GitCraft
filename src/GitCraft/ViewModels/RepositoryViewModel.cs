@@ -541,6 +541,21 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// True when the commit box holds text the user typed: not empty and not just the
+    /// untouched commit template. Drafts are not saved, so a restart would lose it.
+    /// </summary>
+    internal bool HasUnfinishedCommitMessage
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_commitMessage)) return false;
+            var template = CommitTemplateResolver.LoadTemplate(CommitTemplatePath);
+            return template is null
+                   || !string.Equals(_commitMessage.Trim(), template.Trim(), StringComparison.Ordinal);
+        }
+    }
+
     public async Task OpenRepositoryAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))

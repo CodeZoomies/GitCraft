@@ -990,6 +990,21 @@ Behavior expectations:
   external editor, each a text box (blank = default) with a Browse button, plus the sign-commits check;
   `Done` or the close button dismisses it. It is available on the
   welcome screen too.
+- Updates (published single-file builds only, `UpdateService.IsSupported`): `UpdateService` asks
+  `api.github.com/repos/CodeZoomies/GitCraft/releases/latest` 10 s after startup and then at most once a day
+  (every-minute ticks only re-offer a release that waited); `UpdateReleaseParser` (pure, smoke-tested) ignores
+  drafts, pre-releases and tags that aren't `vX.Y.Z`, compares with the assembly version and picks
+  `GitCraft-vX.Y.Z-<win-x64|win-arm64>.zip` by process architecture, downloads only from `https://github.com`.
+  `UpdateDialog` offers Update now / Later / Skip this version (`AppSettings.SkippedUpdateVersion`) and is
+  shown only while GitCraft is active, no dialog is open and no tab is busy (else it waits, and appears when
+  GitCraft is activated again). Update now: folder-writable probe, confirm if a tab has an unfinished commit
+  message, stream the zip into a hidden `.update` folder next to the exe, refuse it without a matching
+  SHA-256 `digest`, extract, rename each replaced file to `*.old`, move the new files in (rollback on any
+  failure), save the session, start the new exe with `--updated-from <pid>` and shut down. On startup
+  `App` calls `UpdateService.CleanUpAfterUpdate`, which waits for that pid and deletes `GitCraft*.old`,
+  `Unblock-GitCraft*.old` and `.update` (nothing else). Downloaded in-process, the files carry no Mark of the
+  Web, so neither SmartScreen nor the unblock scripts are involved. Settings → Windows has the
+  `CheckForUpdates` toggle (default on), Check now (ignores the skip) and the running version.
 - Busy overlay (semi-transparent, indeterminate progress + `BusyMessage`) and status bar (status dot/message,
   Undo button when available, always-visible **Log** button, branch, ahead/behind, staged count, repo name).
 - Keyboard: Ctrl+O open, Ctrl+Shift+O clone, Ctrl+Tab / Ctrl+Shift+Tab next/previous tab, Ctrl+1..9 jump to

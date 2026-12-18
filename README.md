@@ -173,6 +173,25 @@ choose **Run anyway**, or (when that option is missing) double-click `Unblock-Gi
 It removes the downloaded-from-the-internet mark from the files; no admin rights are needed. A company policy
 (AppLocker/WDAC) that blocks unsigned executables can only be lifted by your IT department.
 
+Tip: to skip the unblock step, unblock the zip itself before extracting (right-click it, **Properties**, tick
+**Unblock**); the extracted files then carry no mark.
+
+### Updates
+
+From 1.8.0 on, GitCraft updates itself. It asks GitHub for the latest release a few seconds after startup and
+then once a day, and offers a newer version in a popup with its release notes: **Update now**, **Later** or
+**Skip this version**. Update now downloads the zip for your machine (x64 or ARM64), checks it against the SHA-256
+digest GitHub publishes for it, replaces `GitCraft.exe` and the unblock scripts in place and restarts GitCraft
+with your tabs reopened. Because GitCraft downloads and extracts the files itself, they carry no
+downloaded-from-the-internet mark: there is no SmartScreen warning and no unblock script to run.
+
+- The popup waits until GitCraft is in front, no dialog is open and no Git operation is running. Before
+  restarting, GitCraft asks if a tab has a commit message you haven't committed (drafts are not kept).
+- The folder holding `GitCraft.exe` must be writable; a copy under `Program Files` cannot update itself (the
+  popup then offers the release page instead).
+- Settings → Windows → **Check for updates automatically** turns the checks off; **Check now** checks right away
+  (and also offers a version you skipped). Development builds (`dotnet run`, `bin\`) never update themselves.
+
 ## Releasing
 
 `main` is protected: changes land only through pull requests, and only the maintainer can merge them. Every pull

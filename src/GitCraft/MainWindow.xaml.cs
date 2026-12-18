@@ -7,6 +7,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using GitCraft.Models;
 using GitCraft.Services;
 using GitCraft.Themes;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        CurrentVersionText.Text = $"Version {UpdateService.CurrentVersionText}";
 
         var git = new GitService();
         var dialogs = new DialogService();
@@ -44,7 +46,11 @@ public partial class MainWindow : Window
         // dialog close as "came back" would start a refresh and a due fetch right as the
         // dialog's operation begins.
         var application = Application.Current;
-        EventHandler onAppActivated = (_, _) => _viewModel.SetWindowActive(true);
+        EventHandler onAppActivated = (_, _) =>
+        {
+            _viewModel.SetWindowActive(true);
+            OfferPendingUpdateSoon();
+        };
         EventHandler onAppDeactivated = (_, _) => _viewModel.SetWindowActive(false);
         if (application is not null)
         {
@@ -291,6 +297,191 @@ public partial class MainWindow : Window
         {
             // The view model reports expected failures through the status bar.
         }
+
+        StartUpdateChecks();
+    }
+
+    // ────────────────────────────── Updates ──────────────────────────────
+
+    private readonly UpdateService _updateService = new();
+    private DispatcherTimer? _updateTimer;
+    private UpdateRelease? _pendingUpdate;
+    private bool _updateCheckRunning;
+    private bool _updateDialogOpen;
+
+    /// <summary>
+    /// Published builds check GitHub for a newer release a few seconds after startup (once the
+    /// first-run prompts and the restored tabs are done) and then once a day. A found release
+    /// waits until GitCraft is in front, no dialog is open and no operation is running.
+    /// </summary>
+    private void StartUpdateChecks()
+    {
+        if (!UpdateService.IsSupported) return;
+
+        _updateTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
+        _updateTimer.Tick += async (_, _) =>
+        {
+            // First tick after 10 s, then every minute: cheap, because GitHub is asked at most
+            // once a day; the ticks only offer a release that had to wait.
+            _updateTimer.Interval = TimeSpan.FromMinutes(1);
+            await RunUpdateCheckAsync(manual: false);
+        };
+        _updateTimer.Start();
+        Closed += (_, _) => _updateTimer?.Stop();
+    }
+
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(23);
+    private DateTime _lastUpdateCheckUtc = DateTime.MinValue;
+
+    private async Task RunUpdateCheckAsync(bool manual)
+    {
+        if (_updateCheckRunning || _updateDialogOpen) return;
+
+        if (!manual)
+        {
+            if (!_viewModel.CheckForUpdates) return;
+
+            // Offer a release found earlier that had to wait (busy, dialog open, in the background).
+            if (_pendingUpdate is not null)
+            {
+                TryOfferUpdate(_pendingUpdate, manual: false);
+                return;
+            }
+
+            if (DateTime.UtcNow - _lastUpdateCheckUtc < UpdateCheckInterval) return;
+        }
+
+        _updateCheckRunning = true;
+        SetUpdateStatus(manual ? "Checking for updates…" : null);
+        try
+        {
+            var release = await _updateService.CheckAsync();
+            // Stamped only when GitHub answered: a failed check must not wait a whole day.
+            _lastUpdateCheckUtc = DateTime.UtcNow;
+
+            if (release is null)
+            {
+                SetUpdateStatus(manual ? $"GitCraft {UpdateService.CurrentVersionText} is the latest version." : null);
+                return;
+            }
+
+            if (!manual && !UpdateReleaseParser.ShouldOffer(release, _viewModel.SkippedUpdateVersion)) return;
+
+            SetUpdateStatus(manual ? $"GitCraft {release.DisplayVersion} is available." : null);
+            TryOfferUpdate(release, manual);
+        }
+        catch
+        {
+            // Offline or rate limited: try again in about an hour, not on the next minute tick
+            // (GitHub's unauthenticated limit is shared by everyone behind the same address).
+            _lastUpdateCheckUtc = DateTime.UtcNow - UpdateCheckInterval + TimeSpan.FromHours(1);
+            SetUpdateStatus(manual ? "Couldn't reach GitHub. Check your connection and try again." : null);
+        }
+        finally
+        {
+            _updateCheckRunning = false;
+        }
+    }
+
+    /// <summary>
+    /// Shows the update dialog now if it would not interrupt anything; otherwise keeps the
+    /// release for the next tick or for when GitCraft comes back to the front. A manual check ("Check now" in Settings) always shows it.
+    /// </summary>
+    private void TryOfferUpdate(UpdateRelease release, bool manual)
+    {
+        var interrupting = !IsActive || OwnedWindows.Count > 0 || _viewModel.IsAnyOperationRunning;
+        if (!manual && interrupting)
+        {
+            _pendingUpdate = release;
+            return;
+        }
+
+        _pendingUpdate = null;
+        _updateDialogOpen = true;
+        try
+        {
+            var dialog = new UpdateDialog(release, _updateService, ConfirmRestartForUpdate, _viewModel.SaveSessionNow)
+            {
+                Owner = this
+            };
+            dialog.ShowDialog();
+
+            switch (dialog.Result)
+            {
+                case UpdateDialogResult.Installed:
+                    Application.Current.Shutdown();
+                    break;
+                case UpdateDialogResult.Skip:
+                    _viewModel.SkipUpdateVersion(release.DisplayVersion);
+                    break;
+            }
+        }
+        finally
+        {
+            _updateDialogOpen = false;
+        }
+    }
+
+    /// <summary>Asks before restarting when an operation is running or a commit message would be lost.</summary>
+    private bool ConfirmRestartForUpdate()
+    {
+        if (_viewModel.IsAnyOperationRunning)
+        {
+            new MessageDialog(
+                "Update",
+                "A Git operation is still running. Wait for it to finish, then choose Update now again.",
+                isError: false)
+            {
+                Owner = this
+            }.ShowDialog();
+            return false;
+        }
+
+        var unfinished = _viewModel.RepositoriesWithUnfinishedCommitMessage;
+        if (unfinished.Count == 0) return true;
+
+        var dialog = new ConfirmDialog(
+            "Discard commit messages?",
+            "GitCraft restarts to finish the update, and commit messages you haven't committed yet are not kept.\n\n"
+                + "Unfinished message in: " + string.Join(", ", unfinished) + "\n\n"
+                + "Copy the text first if you need it.",
+            "Update anyway",
+            destructive: true,
+            cancelText: "Cancel")
+        {
+            Owner = this
+        };
+        return dialog.ShowDialog() == true;
+    }
+
+    /// <summary>Back in front: offer a release that waited, once activation has settled.</summary>
+    private void OfferPendingUpdateSoon()
+    {
+        if (_pendingUpdate is null) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            if (_pendingUpdate is { } pending && !_updateDialogOpen && _viewModel.CheckForUpdates)
+            {
+                TryOfferUpdate(pending, manual: false);
+            }
+        }));
+    }
+
+    private async void CheckForUpdatesNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (!UpdateService.IsSupported)
+        {
+            SetUpdateStatus("This build can't update itself. Updates work in the downloaded GitCraft.exe.");
+            return;
+        }
+
+        await RunUpdateCheckAsync(manual: true);
+    }
+
+    private void SetUpdateStatus(string? text)
+    {
+        if (UpdateStatusText is null || text is null) return;
+        UpdateStatusText.Text = text;
     }
 
     /// <summary>

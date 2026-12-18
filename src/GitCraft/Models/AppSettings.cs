@@ -110,6 +110,18 @@ public sealed record AppSettings
     /// </summary>
     public bool HasAnsweredStartMenuShortcut { get; init; }
 
+    /// <summary>
+    /// When true GitCraft asks GitHub for a newer release at startup and once a day, and offers
+    /// to install it. On by default; published builds only.
+    /// </summary>
+    public bool CheckForUpdates { get; init; } = true;
+
+    /// <summary>
+    /// A release version (for example <c>1.8.0</c>) the user chose to skip: it is not offered
+    /// again, but any later version is. Null when nothing was skipped.
+    /// </summary>
+    public string? SkippedUpdateVersion { get; init; }
+
     public int NormalizedAutoRefreshSeconds =>
         Math.Clamp(AutoRefreshIntervalSeconds, MinAutoRefreshSeconds, MaxAutoRefreshSeconds);
 
