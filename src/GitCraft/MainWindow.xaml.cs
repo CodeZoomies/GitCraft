@@ -191,8 +191,14 @@ public partial class MainWindow : Window
         else if (e.NewValue is CommitFileTreeNode folder)
         {
             // Folders only expand/collapse; don't leave one highlighted as if it were a file.
-            folder.IsSelected = false;
-            repository.RefreshCommitFileTreeSelection();
+            // Deferred: this event fires from inside the folder's GotFocus, and re-selecting the
+            // file synchronously makes it grab focus back, which re-selects the folder, and so
+            // on until the stack overflows. Normal priority still runs before the next render.
+            Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+            {
+                folder.IsSelected = false;
+                repository.RefreshCommitFileTreeSelection();
+            });
         }
     }
 
