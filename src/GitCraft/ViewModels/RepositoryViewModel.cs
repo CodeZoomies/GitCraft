@@ -2899,6 +2899,35 @@ public sealed class RepositoryViewModel : INotifyPropertyChanged
             var result = isRemote
                 ? await _git.DeleteRemoteBranchAsync(root, branch)
                 : await _git.DeleteBranchAsync(root, branch.Name, force: false);
+
+            // `git branch -d` refuses a branch whose commits are not in HEAD or its upstream. That is
+            // common after a squash/rebase merge on the server (the branch then shows "gone"), so offer
+            // a force delete instead of a dead-end error.
+            if (!isRemote && !result.Success
+                && result.Message.Contains("not fully merged", StringComparison.OrdinalIgnoreCase))
+            {
+                var currentBranch = _info?.CurrentBranch;
+                var forceConfirmed = await _dialogs.ConfirmAsync(
+                    "Branch not fully merged",
+                    $"\"{branch.Name}\" has commits that are not in "
+                    + (string.IsNullOrEmpty(currentBranch) ? "the current branch" : $"\"{currentBranch}\"")
+                    + (branch.IsUpstreamGone ? " and its remote branch no longer exists." : ".")
+                    + "\n\nThis is normal if the branch was squash- or rebase-merged (for example through a pull request): "
+                    + "the changes are in the target branch, but under different commits, so Git cannot tell.\n\n"
+                    + "If the work was NOT merged, force deleting will discard those commits. "
+                    + "You can still restore the branch with Undo right after deleting it.\n\n"
+                    + "Force delete the branch anyway?",
+                    "Force delete",
+                    destructive: true);
+                if (!forceConfirmed)
+                {
+                    SetStatus($"Kept branch {branch.Name}", isError: false);
+                    return;
+                }
+
+                result = await _git.DeleteBranchAsync(root, branch.Name, force: true);
+            }
+
             if (!result.Success)
             {
                 SetStatus($"Could not delete branch: {FirstLine(result.Message)}", isError: true);
