@@ -141,46 +141,6 @@
                                VerticalAlignment="Center"
                                Margin="12,0,0,0"
                                ToolTip="{Binding RepoPath}" />
-
-                    <Border Grid.Column="2"
-                            Style="{StaticResource Pill}"
-                            Background="{DynamicResource Brush.AccentSoft}"
-                            Padding="9,3"
-                            Margin="14,0,0,0"
-                            VerticalAlignment="Center"
-                            ToolTip="{Binding CurrentBranch}">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="6" Height="6"
-                                     Fill="{DynamicResource Brush.Accent}"
-                                     VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding CurrentBranch}"
-                                       Style="{StaticResource Text.CaptionStrong}"
-                                       Foreground="{DynamicResource Brush.TextPrimary}"
-                                       Margin="6,0,0,0"
-                                       VerticalAlignment="Center"
-                                       MaxWidth="220"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding AheadCount, StringFormat=↑{0}}"
-                                       Style="{StaticResource Text.Caption}"
-                                       Foreground="{DynamicResource Brush.Success}"
-                                       Margin="8,0,0,0"
-                                       VerticalAlignment="Center"
-                                       Visibility="{Binding AheadCount, Converter={StaticResource Converters.CountToVisibility}}" />
-                            <TextBlock Text="{Binding BehindCount, StringFormat=↓{0}}"
-                                       Style="{StaticResource Text.Caption}"
-                                       Foreground="{DynamicResource Brush.Warning}"
-                                       Margin="5,0,0,0"
-                                       VerticalAlignment="Center"
-                                       Visibility="{Binding BehindCount, Converter={StaticResource Converters.CountToVisibility}}" />
-                            <TextBlock Text="gone"
-                                       Style="{StaticResource Text.Caption}"
-                                       Foreground="{DynamicResource Brush.Warning}"
-                                       Margin="6,0,0,0"
-                                       VerticalAlignment="Center"
-                                       Visibility="{Binding IsCurrentUpstreamGone, Converter={StaticResource Converters.BoolToVisibility}}"
-                                       ToolTip="The upstream branch was deleted on the remote." />
-                        </StackPanel>
-                    </Border>
                 </Grid>
 
                 <!-- Repository actions -->
@@ -321,13 +281,6 @@
                                            MaxWidth="150"
                                            TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding CurrentBranch}"
-                                           Style="{StaticResource Text.Caption}"
-                                           Foreground="{DynamicResource Brush.TextMuted}"
-                                           MaxWidth="110"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center"
-                                           Margin="7,0,0,0" />
                                 <Button Width="20" Height="20"
                                         Margin="5,0,0,0"
                                         Command="{Binding DataContext.CloseRepositoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -683,25 +636,52 @@
                                   Padding="8,0">
                         <StackPanel>
                             <Grid Margin="8,8,8,4">
-                                <TextBlock Style="{StaticResource Text.CaptionStrong}"
-                                           Foreground="{DynamicResource Brush.TextMuted}"
-                                           VerticalAlignment="Center">
-                                    <Run Text="LOCAL (" /><Run Text="{Binding LocalBranches.Count, Mode=OneWay}" /><Run Text=")" />
-                                </TextBlock>
-                                <Button Style="{StaticResource Button.Toolbar}"
-                                        Height="22"
-                                        Padding="6,0"
-                                        FontSize="11"
+                                <ToggleButton Style="{StaticResource Section.HeaderToggle}"
+                                              IsChecked="{Binding IsLocalBranchesSectionExpanded, Mode=TwoWay}"
+                                              VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding LocalBranches.Count, StringFormat='Local branches ({0}) section'}"
+                                              ToolTip="Show or hide local branches">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource Font.Icons}"
+                                                   FontSize="10"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xE70D;" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsLocalBranchesSectionExpanded}" Value="False">
+                                                            <Setter Property="Text" Value="&#xE76C;" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Text.CaptionStrong}"
+                                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                                   VerticalAlignment="Center">
+                                            <Run Text="LOCAL (" /><Run Text="{Binding LocalBranches.Count, Mode=OneWay}" /><Run Text=")" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <Button Style="{StaticResource Button.Icon}"
+                                        Width="22" Height="22"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Center"
-                                        Content="Delete merged…"
                                         Command="{Binding DeleteMergedBranchesCommand}"
                                         Visibility="{Binding HasDeletableMergedBranches, Converter={StaticResource Converters.BoolToVisibility}}"
-                                        ToolTip="Delete merged branches… (merged into the current branch; the current and default branches are kept)" />
+                                        AutomationProperties.Name="Delete merged branches"
+                                        ToolTip="Delete merged branches… (merged into the current branch; the current and default branches are kept)">
+                                    <TextBlock Text="&#xE74D;"
+                                               FontFamily="{StaticResource Font.Icons}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource Brush.Danger}" />
+                                </Button>
                             </Grid>
 
                             <ListBox x:Name="LocalBranchList"
                                      AutomationProperties.Name="Local branches"
+                                     Visibility="{Binding IsLocalBranchesSectionExpanded, Converter={StaticResource Converters.BoolToVisibility}}"
                                      ItemsSource="{Binding LocalBranches}"
                                      SelectedItem="{Binding SelectedBranch, Mode=OneWay}"
                                      SelectionChanged="BranchList_SelectionChanged"
@@ -845,14 +825,40 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
 
-                            <TextBlock Style="{StaticResource Text.CaptionStrong}"
-                                       Foreground="{DynamicResource Brush.TextMuted}"
-                                       Margin="8,14,8,4">
-                                <Run Text="REMOTE (" /><Run Text="{Binding RemoteBranches.Count, Mode=OneWay}" /><Run Text=")" />
-                            </TextBlock>
+                            <Grid Margin="8,14,8,4">
+                                <ToggleButton Style="{StaticResource Section.HeaderToggle}"
+                                              IsChecked="{Binding IsRemoteBranchesSectionExpanded, Mode=TwoWay}"
+                                              VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding RemoteBranches.Count, StringFormat='Remote branches ({0}) section'}"
+                                              ToolTip="Show or hide remote branches">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource Font.Icons}"
+                                                   FontSize="10"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xE70D;" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsRemoteBranchesSectionExpanded}" Value="False">
+                                                            <Setter Property="Text" Value="&#xE76C;" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Text.CaptionStrong}"
+                                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                                   VerticalAlignment="Center">
+                                            <Run Text="REMOTE (" /><Run Text="{Binding RemoteBranches.Count, Mode=OneWay}" /><Run Text=")" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </ToggleButton>
+                            </Grid>
 
                             <ListBox x:Name="RemoteBranchList"
                                      AutomationProperties.Name="Remote branches"
+                                     Visibility="{Binding IsRemoteBranchesSectionExpanded, Converter={StaticResource Converters.BoolToVisibility}}"
                                      ItemsSource="{Binding RemoteBranches}"
                                      SelectedItem="{Binding SelectedBranch, Mode=OneWay}"
                                      SelectionChanged="BranchList_SelectionChanged"

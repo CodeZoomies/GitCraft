@@ -21,14 +21,15 @@ changes, commit, push, pull and branch — without leaving the app.
 - **Multiple repositories** — every repository opens in its own tab in the strip under the title bar. Tabs
   keep their own selection, diff and draft commit message, and the open tabs (plus the active one) are
   restored on the next start. Closing the last tab returns to the welcome screen.
-- **Branches** — local and remote branches as a tree: branches created from another branch are nested
+- **Branches** — local and remote branches as a tree (the LOCAL and REMOTE sections are expanded by
+  default; click a header to collapse it): branches created from another branch are nested
   under it, with the default branch first, box-drawing guides, search, checkout, create a branch from
   any branch, merge, delete, copy name. **Merge into current…** opens a dialog to merge with a merge
   commit, squash into the index, merge without committing, or rebase the source branch onto the current
   one (which checks the source branch out and stays there, so a conflicted rebase is resolved in place);
   squash and no-commit leave the result staged in the Changes tab. Branches already merged into the
   current branch carry a muted **merged** pill, every local branch shows its ↑ahead/↓behind counts
-  against its upstream, and the LOCAL header's **Delete merged…** button sweeps merged branches away in
+  against its upstream, and the LOCAL header's **Delete merged** (trash icon) button sweeps merged branches away in
   one confirmed pass (the current branch, the default branch and branches checked out in a worktree are
   kept). Right-click a local branch to set its upstream (with a list of
   remote-tracking candidates) or remove it; branches whose upstream was deleted on the remote are marked
