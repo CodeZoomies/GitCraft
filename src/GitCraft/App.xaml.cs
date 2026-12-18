@@ -27,6 +27,10 @@ public partial class App : Application
             ThemeManager.Apply(ThemeManager.DefaultThemeId);
         }
 
+        // After an in-app update: remove the previous exe (renamed to GitCraft.exe.old) once
+        // the old process has exited. Runs in the background and never blocks startup.
+        UpdateService.CleanUpAfterUpdate(e.Args);
+
         base.OnStartup(e);
     }
 

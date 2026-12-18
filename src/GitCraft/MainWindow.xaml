@@ -4027,6 +4027,45 @@
                                 </StackPanel>
                             </Border>
 
+                            <Border Background="{DynamicResource Brush.Background}"
+                                    BorderBrush="{DynamicResource Brush.Border}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource Radius.Medium}"
+                                    Padding="16"
+                                    Margin="0,8,0,0">
+                                <StackPanel>
+                                    <CheckBox Style="{StaticResource CheckBox.Modern}"
+                                              IsChecked="{Binding CheckForUpdates, Mode=TwoWay}"
+                                              AutomationProperties.Name="Check for updates automatically">
+                                        <StackPanel>
+                                            <TextBlock Text="Check for updates automatically"
+                                                       Style="{StaticResource Text.BodyStrong}" />
+                                            <TextBlock Text="Asks GitHub for a newer release at startup and once a day, and offers to install it. GitCraft downloads and restarts itself, with no SmartScreen warning and no unblock script."
+                                                       Style="{StaticResource Text.Caption}"
+                                                       Foreground="{DynamicResource Brush.TextMuted}"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button Style="{StaticResource Button.Secondary}"
+                                                Content="Check now"
+                                                Click="CheckForUpdatesNow_Click"
+                                                AutomationProperties.Name="Check for updates now" />
+                                        <TextBlock x:Name="CurrentVersionText"
+                                                   Style="{StaticResource Text.Caption}"
+                                                   Foreground="{DynamicResource Brush.TextMuted}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="UpdateStatusText"
+                                               Style="{StaticResource Text.Caption}"
+                                               Foreground="{DynamicResource Brush.TextMuted}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0" />
+                                </StackPanel>
+                            </Border>
+
                             <TextBlock Text="Git"
                                        Style="{StaticResource Text.CaptionStrong}"
                                        Foreground="{DynamicResource Brush.TextMuted}"

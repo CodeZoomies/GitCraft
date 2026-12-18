@@ -168,6 +168,8 @@ internal static class Program
                 Assert(defaults.ExternalEditorCommand is null, "external editor should default to the OS association");
                 Assert(!defaults.DiffWordWrap, "diff word wrap should be off by default");
                 Assert(!defaults.CommitFilesTreeView, "commit files should default to the flat list");
+                Assert(defaults.CheckForUpdates, "update checks should default to on");
+                Assert(defaults.SkippedUpdateVersion is null, "no skipped update by default");
 
                 store.SaveAppSettings(new AppSettings
                 {
@@ -187,7 +189,9 @@ internal static class Program
                     SignCommits = true,
                     ExternalEditorCommand = @"C:\Editors\editor.exe",
                     DiffWordWrap = true,
-                    CommitFilesTreeView = true
+                    CommitFilesTreeView = true,
+                    CheckForUpdates = false,
+                    SkippedUpdateVersion = " 1.8.0 "
                 });
 
                 var loaded = store.LoadAppSettings();
@@ -210,6 +214,8 @@ internal static class Program
                 AssertSame(@"C:\Editors\editor.exe", loaded.ExternalEditorCommand);
                 Assert(loaded.DiffWordWrap, "word wrap preference should stay on");
                 Assert(loaded.CommitFilesTreeView, "commit-files tree preference should stay on");
+                Assert(!loaded.CheckForUpdates, "update checks should stay off");
+                AssertSame("1.8.0", loaded.SkippedUpdateVersion);
 
                 // Optional paths: blank/whitespace becomes null, and surrounding whitespace and
                 // quotes (as pasted from Explorer) are stripped instead of persisted verbatim.
@@ -5042,6 +5048,106 @@ internal static class Program
                 "listing a missing folder yields no LFS info");
             Assert(_git.Log.Snapshot().Any(entry => entry.Operation == "Pull LFS file"),
                 "the pull should be recorded in the operation log");
+        });
+
+        await Test("Update: versions, assets and digests", () =>
+        {
+            AssertSame("1.8.0", UpdateReleaseParser.ParseVersion("v1.8.0")?.ToString());
+            AssertSame("1.8.0", UpdateReleaseParser.ParseVersion("1.8")?.ToString());
+            AssertSame("2.0.0", UpdateReleaseParser.ParseVersion(" V2.0.0 ")?.ToString());
+            Assert(UpdateReleaseParser.ParseVersion("v1.8.0-beta") is null, "pre-release tags are not updates");
+            Assert(UpdateReleaseParser.ParseVersion("latest") is null, "non-version tags are ignored");
+            Assert(UpdateReleaseParser.ParseVersion(null) is null, "missing tag");
+
+            Assert(UpdateReleaseParser.ParseVersion("v1.10.0")! > UpdateReleaseParser.ParseVersion("v1.9.0")!,
+                "1.10 must be newer than 1.9 (numeric, not text, comparison)");
+            Assert(UpdateReleaseParser.Normalize(new Version(1, 7, 0, 0)) == UpdateReleaseParser.ParseVersion("v1.7.0"),
+                "an assembly version 1.7.0.0 equals the tag v1.7.0");
+
+            AssertSame("win-x64", UpdateReleaseParser.RuntimeIdentifierFor(System.Runtime.InteropServices.Architecture.X64));
+            AssertSame("win-arm64", UpdateReleaseParser.RuntimeIdentifierFor(System.Runtime.InteropServices.Architecture.Arm64));
+            Assert(UpdateReleaseParser.RuntimeIdentifierFor(System.Runtime.InteropServices.Architecture.X86) is null,
+                "no x86 release exists");
+            AssertSame("GitCraft-v1.8.0-win-arm64.zip",
+                UpdateReleaseParser.AssetNameFor(new Version(1, 8, 0), "win-arm64"));
+
+            var hex = new string('a', 32) + new string('0', 32);
+            AssertSame(hex, UpdateReleaseParser.ParseSha256Digest("sha256:" + hex.ToUpperInvariant()));
+            Assert(UpdateReleaseParser.ParseSha256Digest(null) is null, "missing digest");
+            Assert(UpdateReleaseParser.ParseSha256Digest("sha512:" + hex) is null, "other algorithms are not SHA-256");
+            Assert(UpdateReleaseParser.ParseSha256Digest("sha256:abc") is null, "short digest");
+            Assert(UpdateReleaseParser.ParseSha256Digest("sha256:" + new string('g', 64)) is null, "non-hex digest");
+            return Task.CompletedTask;
+        });
+
+        await Test("Update: the service starts without a network call and stays off in dev builds", () =>
+        {
+            // The main window creates the service and reads the version in its constructor; a
+            // static-initialization mistake here crashes GitCraft at startup.
+            _ = new UpdateService();
+            var version = UpdateService.CurrentVersionText;
+            Assert(UpdateReleaseParser.ParseVersion(version) is not null, $"version text '{version}'");
+            Assert(!UpdateService.IsSupported, "a dotnet-run build must never try to replace itself");
+            Assert(UpdateService.UpdatableExecutablePath is null, "no updatable exe outside a published build");
+            return Task.CompletedTask;
+        });
+
+        await Test("Update: latest-release JSON picks the zip for this machine", () =>
+        {
+            // Shape copied from the real GET /repos/CodeZoomies/GitCraft/releases/latest (v1.7.0),
+            // with the tag raised so it is newer than the "running" 1.7.0.
+            static string Release(string tag, bool draft = false, bool prerelease = false, string? digest = "sha256:c8735e43bfedefbcd3f89667400a449582ecd24beebb9cfa8bf087b4e1ee52db", string host = "github.com")
+            {
+                var version = tag.TrimStart('v');
+                var digestJson = digest is null ? "null" : "\"" + digest + "\"";
+                return "{\"tag_name\":\"" + tag + "\",\"draft\":" + (draft ? "true" : "false")
+                    + ",\"prerelease\":" + (prerelease ? "true" : "false")
+                    + ",\"html_url\":\"https://github.com/CodeZoomies/GitCraft/releases/tag/" + tag + "\""
+                    + ",\"body\":\"## What's Changed\\n* Faster refresh by @someone\""
+                    + ",\"assets\":["
+                    + "{\"name\":\"GitCraft-v" + version + "-win-arm64.zip\",\"size\":53393713,\"digest\":" + digestJson
+                    + ",\"browser_download_url\":\"https://" + host + "/CodeZoomies/GitCraft/releases/download/" + tag + "/GitCraft-v" + version + "-win-arm64.zip\"},"
+                    + "{\"name\":\"GitCraft-v" + version + "-win-x64.zip\",\"size\":58282300,\"digest\":" + digestJson
+                    + ",\"browser_download_url\":\"https://" + host + "/CodeZoomies/GitCraft/releases/download/" + tag + "/GitCraft-v" + version + "-win-x64.zip\"}"
+                    + "]}";
+            }
+
+            var running = new Version(1, 7, 0, 0);
+
+            var x64 = UpdateReleaseParser.ParseLatest(Release("v1.8.0"), running, "win-x64");
+            Assert(x64 is not null, "a newer release should be offered");
+            AssertSame("1.8.0", x64!.DisplayVersion);
+            AssertSame("v1.8.0", x64.Tag);
+            AssertSame("GitCraft-v1.8.0-win-x64.zip", x64.AssetName);
+            AssertSame("https://github.com/CodeZoomies/GitCraft/releases/download/v1.8.0/GitCraft-v1.8.0-win-x64.zip", x64.DownloadUrl);
+            Assert(x64.Size == 58282300, $"size={x64.Size}");
+            AssertSame("c8735e43bfedefbcd3f89667400a449582ecd24beebb9cfa8bf087b4e1ee52db", x64.Sha256);
+            AssertSame("https://github.com/CodeZoomies/GitCraft/releases/tag/v1.8.0", x64.PageUrl);
+            Assert(x64.Notes.Contains("What's Changed"), "release notes come from the body");
+
+            var arm = UpdateReleaseParser.ParseLatest(Release("v1.8.0"), running, "win-arm64");
+            AssertSame("GitCraft-v1.8.0-win-arm64.zip", arm?.AssetName);
+
+            Assert(UpdateReleaseParser.ParseLatest(Release("v1.7.0"), running, "win-x64") is null, "same version is not an update");
+            Assert(UpdateReleaseParser.ParseLatest(Release("v1.6.1"), running, "win-x64") is null, "older version is not an update");
+            Assert(UpdateReleaseParser.ParseLatest(Release("v1.8.0", draft: true), running, "win-x64") is null, "drafts are ignored");
+            Assert(UpdateReleaseParser.ParseLatest(Release("v1.8.0", prerelease: true), running, "win-x64") is null, "pre-releases are ignored");
+            Assert(UpdateReleaseParser.ParseLatest(Release("v1.8.0"), running, "win-x86") is null, "no zip for this machine");
+            Assert(UpdateReleaseParser.ParseLatest(Release("v1.8.0", host: "example.com"), running, "win-x64") is null,
+                "downloads only from github.com");
+            Assert(UpdateReleaseParser.ParseLatest("not json", running, "win-x64") is null, "bad JSON");
+            Assert(UpdateReleaseParser.ParseLatest("{\"message\":\"API rate limit exceeded\"}", running, "win-x64") is null,
+                "an API error body is not a release");
+
+            var noDigest = UpdateReleaseParser.ParseLatest(Release("v1.8.0", digest: null), running, "win-x64");
+            Assert(noDigest is not null && noDigest.Sha256 is null,
+                "a release without a digest is still found (the download step refuses it)");
+
+            Assert(UpdateReleaseParser.ShouldOffer(x64, null), "nothing skipped");
+            Assert(!UpdateReleaseParser.ShouldOffer(x64, "1.8.0"), "the skipped version is not offered");
+            Assert(UpdateReleaseParser.ShouldOffer(x64, "1.7.5"), "a later release than the skipped one is offered");
+            Assert(!UpdateReleaseParser.ShouldOffer(null, null), "no release");
+            return Task.CompletedTask;
         });
 
         await Test("Refresh: porcelain v2 status for renames, spaces, untracked, conflicts and HEAD states", async () =>

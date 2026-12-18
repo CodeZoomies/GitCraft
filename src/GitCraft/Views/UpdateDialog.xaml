@@ -1,0 +1,132 @@
+<Window x:Class="GitCraft.Views.UpdateDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Update available"
+        Width="540"
+        SizeToContent="Height"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{StaticResource Font.Ui}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Border Background="{DynamicResource Brush.Background}"
+            BorderBrush="{DynamicResource Brush.BorderStrong}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.Large}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="20,0,8,0"
+                    Background="Transparent"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid>
+                    <TextBlock x:Name="TitleText"
+                               Style="{StaticResource Text.H3}"
+                               VerticalAlignment="Center" />
+                    <Button x:Name="CloseButton"
+                            Style="{StaticResource Button.Icon}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Click="Later_Click"
+                            ToolTip="Later (Esc)">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="1" Margin="20,4,20,20">
+                <TextBlock x:Name="SummaryText"
+                           Style="{StaticResource Text.Body}"
+                           TextWrapping="Wrap" />
+
+                <TextBlock Text="What's new"
+                           Style="{StaticResource Text.CaptionStrong}"
+                           Foreground="{DynamicResource Brush.TextMuted}"
+                           Margin="0,14,0,0" />
+                <Border Background="{DynamicResource Brush.Surface}"
+                        BorderBrush="{DynamicResource Brush.Border}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource Radius.Medium}"
+                        Margin="0,6,0,0"
+                        Padding="12,10">
+                    <ScrollViewer Style="{StaticResource ScrollViewer.Modern}"
+                                  MaxHeight="220"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <TextBlock x:Name="NotesText"
+                                   Style="{StaticResource Text.Body}"
+                                   TextWrapping="Wrap" />
+                    </ScrollViewer>
+                </Border>
+
+                <StackPanel x:Name="ProgressPanel" Visibility="Collapsed" Margin="0,14,0,0">
+                    <TextBlock x:Name="ProgressText"
+                               Style="{StaticResource Text.Caption}"
+                               Foreground="{DynamicResource Brush.TextMuted}" />
+                    <ProgressBar x:Name="DownloadProgress"
+                                 Style="{StaticResource ProgressBar.Modern}"
+                                 Minimum="0"
+                                 Maximum="1"
+                                 Margin="0,6,0,0" />
+                </StackPanel>
+
+                <TextBlock x:Name="ErrorText"
+                           Style="{StaticResource Text.Body}"
+                           Foreground="{DynamicResource Brush.Danger}"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed"
+                           Margin="0,14,0,0" />
+            </StackPanel>
+
+            <Border Grid.Row="2"
+                    Background="{DynamicResource Brush.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,14">
+                <Grid>
+                    <Button x:Name="SkipButton"
+                            Style="{StaticResource Button.Ghost}"
+                            Content="Skip this version"
+                            HorizontalAlignment="Left"
+                            Click="Skip_Click"
+                            ToolTip="Don't offer this version again" />
+                    <Button x:Name="ReleasePageButton"
+                            Style="{StaticResource Button.Ghost}"
+                            Content="Open release page"
+                            HorizontalAlignment="Left"
+                            Visibility="Collapsed"
+                            Click="ReleasePage_Click"
+                            ToolTip="Download it from GitHub in your browser" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="LaterButton"
+                                Style="{StaticResource Button.Ghost}"
+                                Content="Later"
+                                MinWidth="88"
+                                Click="Later_Click"
+                                ToolTip="Ask again next time (Esc)" />
+                        <Button x:Name="UpdateButton"
+                                Style="{StaticResource Button.Primary}"
+                                Content="Update now"
+                                IsDefault="True"
+                                MinWidth="120"
+                                Margin="10,0,0,0"
+                                Click="Update_Click"
+                                ToolTip="Download, install and restart GitCraft (Enter)" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

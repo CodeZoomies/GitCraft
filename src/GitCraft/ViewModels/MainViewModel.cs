@@ -598,6 +598,44 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string UndoButtonText => ActiveRepository?.UndoButtonText ?? string.Empty;
 
+    // ────────────────────────────── Updates ──────────────────────────────
+
+    /// <summary>When true GitCraft checks GitHub for a newer release at startup and once a day.</summary>
+    public bool CheckForUpdates
+    {
+        get => _settings.CheckForUpdates;
+        set
+        {
+            if (_settings.CheckForUpdates == value) return;
+
+            _settings = _settings with { CheckForUpdates = value };
+            OnPropertyChanged();
+            PersistSettings();
+        }
+    }
+
+    /// <summary>The release version the user chose to skip, or null.</summary>
+    public string? SkippedUpdateVersion => _settings.SkippedUpdateVersion;
+
+    /// <summary>Records "Skip this version" so that release is not offered again.</summary>
+    public void SkipUpdateVersion(string version)
+    {
+        _settings = _settings with { SkippedUpdateVersion = AppSettings.NormalizeOptionalPath(version) };
+        PersistSettings();
+    }
+
+    /// <summary>True while any tab (not only the active one) or the shell is running an operation.</summary>
+    public bool IsAnyOperationRunning => _isBusy || Repositories.Any(r => r.IsBusy);
+
+    /// <summary>Names of the tabs whose commit box holds typed text that a restart would lose.</summary>
+    public IReadOnlyList<string> RepositoriesWithUnfinishedCommitMessage =>
+        Repositories.Where(r => r.HasUnfinishedCommitMessage)
+            .Select(r => Path.GetFileName(r.RepoPath.TrimEnd('\\', '/')))
+            .ToList();
+
+    /// <summary>Saves the open tabs now, so a restart (for an update) reopens them.</summary>
+    public void SaveSessionNow() => SaveSession();
+
     public string UndoStatusText => ActiveRepository?.UndoStatusText ?? string.Empty;
 
     // ────────────────────────────── Startup / session ──────────────────────────────

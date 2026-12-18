@@ -172,7 +172,9 @@ public sealed class RecentRepositoriesStore
                     ExternalEditorCommand = AppSettings.NormalizeOptionalPath(settings.ExternalEditorCommand),
                     DiffWordWrap = settings.DiffWordWrap ?? false,
                     CommitFilesTreeView = settings.CommitFilesTreeView ?? false,
-                    HasAnsweredStartMenuShortcut = settings.HasAnsweredStartMenuShortcut ?? false
+                    HasAnsweredStartMenuShortcut = settings.HasAnsweredStartMenuShortcut ?? false,
+                    CheckForUpdates = settings.CheckForUpdates ?? true,
+                    SkippedUpdateVersion = AppSettings.NormalizeOptionalPath(settings.SkippedUpdateVersion)
                 };
             }
             catch
@@ -211,6 +213,8 @@ public sealed class RecentRepositoriesStore
                 settings.DiffWordWrap = appSettings.DiffWordWrap;
                 settings.CommitFilesTreeView = appSettings.CommitFilesTreeView;
                 settings.HasAnsweredStartMenuShortcut = appSettings.HasAnsweredStartMenuShortcut;
+                settings.CheckForUpdates = appSettings.CheckForUpdates;
+                settings.SkippedUpdateVersion = AppSettings.NormalizeOptionalPath(appSettings.SkippedUpdateVersion);
                 WriteSettings(settings);
             }
             catch
@@ -355,6 +359,10 @@ public sealed class RecentRepositoriesStore
         public bool? CommitFilesTreeView { get; set; }
 
         public bool? HasAnsweredStartMenuShortcut { get; set; }
+
+        public bool? CheckForUpdates { get; set; }
+
+        public string? SkippedUpdateVersion { get; set; }
     }
 }
 

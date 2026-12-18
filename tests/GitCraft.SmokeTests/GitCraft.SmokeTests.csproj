@@ -28,6 +28,8 @@
     <Compile Include="..\..\src\GitCraft\Services\ExternalEditorLauncher.cs" Link="Shared\ExternalEditorLauncher.cs" />
     <Compile Include="..\..\src\GitCraft\Services\RecentRepositoriesStore.cs" Link="Shared\RecentRepositoriesStore.cs" />
     <Compile Include="..\..\src\GitCraft\Services\RepositoryFolderBrowser.cs" Link="Shared\RepositoryFolderBrowser.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\UpdateRelease.cs" Link="Shared\UpdateRelease.cs" />
+    <Compile Include="..\..\src\GitCraft\Services\UpdateService.cs" Link="Shared\UpdateService.cs" />
     <Compile Include="..\..\src\GitCraft\Models\AppSettings.cs" Link="Shared\AppSettings.cs" />
     <!-- The harness rebuilds the demo lab from the same script humans use. -->
     <None Include="..\..\tools\create-demo-repo.ps1" Link="tools\create-demo-repo.ps1" CopyToOutputDirectory="PreserveNewest" />
