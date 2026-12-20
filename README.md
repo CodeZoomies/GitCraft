@@ -120,8 +120,9 @@ changes, commit, push, pull and branch — without leaving the app.
   **Open at commit…** opens the file as it was at any point in its history in your default editor.
 - **Remotes** — fetch, pull (merge), push with automatic upstream setup, set or unset a branch's upstream,
   background fetching on an interval, friendly error surfacing. Background fetches never block the UI or
-  prompt for credentials. Background refresh and fetch pause while another app is in front and catch up the
-  moment GitCraft is active again. The header's **Remotes** button opens the remotes manager: see each remote's
+  prompt for credentials. Background fetch pauses while another app is in front; the local refresh keeps running
+  while the window is on screen (so branch switches made from a terminal or an agent show up on their own) and
+  pauses only while GitCraft is minimized or the screen is locked. Both catch up the moment GitCraft is back. The header's **Remotes** button opens the remotes manager: see each remote's
   fetch (and, when different, push) URL, add a remote, edit a fetch or push URL, remove a remote,
   copy a URL, fetch just one remote, or push the current branch to a remote you choose — without
   changing which remote the branch tracks.
