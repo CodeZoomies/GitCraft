@@ -40,11 +40,12 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-        // Background refresh and fetch pause while another application is in front (minimizing
-        // counts too) and catch up when GitCraft comes back. Application-level activation, not
-        // the window's own: GitCraft's modal dialogs deactivate this window, and treating each
-        // dialog close as "came back" would start a refresh and a due fetch right as the
-        // dialog's operation begins.
+        // The background fetch pauses while another application is in front and catches up when
+        // GitCraft comes back; the local refresh keeps running while the window is on screen
+        // (see Window_StateChanged and the session-lock handler below). Application-level
+        // activation, not the window's own: GitCraft's modal dialogs deactivate this window, and
+        // treating each dialog close as "came back" would start a refresh and a due fetch right
+        // as the dialog's operation begins.
         var application = Application.Current;
         EventHandler onAppActivated = (_, _) =>
         {
@@ -58,6 +59,23 @@ public partial class MainWindow : Window
             application.Deactivated += onAppDeactivated;
         }
 
+        // Nobody sees a locked screen, so the local refresh pauses with it. SystemEvents may
+        // raise this on its own thread; the view model is touched on the dispatcher only.
+        SessionSwitchEventHandler onSessionSwitch = (_, args) =>
+        {
+            bool? locked = args.Reason switch
+            {
+                SessionSwitchReason.SessionLock => true,
+                SessionSwitchReason.SessionUnlock => false,
+                _ => null
+            };
+            if (locked is bool value)
+            {
+                Dispatcher.BeginInvoke(() => _viewModel.SetSessionLocked(value));
+            }
+        };
+        SystemEvents.SessionSwitch += onSessionSwitch;
+
         ThemeManager.ThemeChanged += OnThemeChanged;
         Closed += (_, _) =>
         {
@@ -66,6 +84,9 @@ public partial class MainWindow : Window
                 application.Activated -= onAppActivated;
                 application.Deactivated -= onAppDeactivated;
             }
+
+            // A static event: left attached it would keep this window alive.
+            SystemEvents.SessionSwitch -= onSessionSwitch;
 
             ThemeManager.ThemeChanged -= OnThemeChanged;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -284,6 +305,9 @@ public partial class MainWindow : Window
         {
             MaximizeGlyph.Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
         }
+
+        // A minimized window shows nothing, so the local refresh pauses until it is restored.
+        _viewModel.SetWindowMinimized(WindowState == WindowState.Minimized);
     }
 
     // ────────────────────────────── Startup / drag & drop ──────────────────────────────

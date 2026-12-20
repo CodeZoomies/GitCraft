@@ -39,6 +39,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _autoFetchRunning;
     private bool _autoFetchPending;
     private bool _isWindowActive = true;
+    private bool _isWindowMinimized;
+    private bool _isSessionLocked;
     private string? _reportedMissingGitExecutable;
 
     public MainViewModel(IGitService git, IDialogService dialogs)
@@ -544,7 +546,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             // is selected (an agent committed in that repository meanwhile). Catch it up now
             // instead of on the next tick; an unchanged repository costs one cheap snapshot.
             // A tab that is still opening has no repository yet and is skipped.
-            if (_isWindowActive
+            if (IsWindowOnScreen
                 && _settings.AutoRefreshEnabled
                 && _activeRepository is { HasRepository: true, IsBusy: false } selected)
             {
@@ -1193,17 +1195,50 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// True while the window can be seen: not minimized and the session not locked. GitCraft
+    /// does not need to be the app in front: it often sits beside a terminal where an agent
+    /// commits, switches and deletes branches, and should show that as it happens.
+    /// </summary>
+    private bool IsWindowOnScreen => !_isWindowMinimized && !_isSessionLocked;
+
+    /// <summary>
     /// Called when GitCraft as a whole gains or loses activation (minimizing deactivates it too;
     /// moving between GitCraft's own windows and dialogs does not).
-    /// While GitCraft is in the background the timers keep ticking but do no work: nobody is
-    /// looking, so there is nothing to keep fresh and no reason to contact the server. Coming
-    /// back catches up once, immediately, instead of waiting for the next tick.
+    /// While GitCraft is in the background the fetch timer keeps ticking but does no work, so
+    /// there is no reason to contact the server; the local refresh keeps running while the
+    /// window is on screen. Coming back catches up once, immediately, instead of waiting for the
+    /// next tick.
     /// </summary>
     public void SetWindowActive(bool active)
     {
         if (_isWindowActive == active) return;
         _isWindowActive = active;
-        if (!active) return;
+        if (active) CatchUp();
+    }
+
+    /// <summary>Called when the main window is minimized or restored; a minimized window pauses the local refresh.</summary>
+    public void SetWindowMinimized(bool minimized)
+    {
+        if (_isWindowMinimized == minimized) return;
+        _isWindowMinimized = minimized;
+        if (!minimized) CatchUp();
+    }
+
+    /// <summary>Called when the Windows session is locked or unlocked; a locked screen pauses the local refresh.</summary>
+    public void SetSessionLocked(bool locked)
+    {
+        if (_isSessionLocked == locked) return;
+        _isSessionLocked = locked;
+        if (!locked) CatchUp();
+    }
+
+    /// <summary>
+    /// Refreshes the active repository right away (and starts a due fetch when GitCraft is in
+    /// front) after the window became visible or active again.
+    /// </summary>
+    private void CatchUp()
+    {
+        if (!IsWindowOnScreen) return;
 
         var repository = ActiveRepository;
         if (repository is null || !repository.HasRepository || repository.IsBusy) return;
@@ -1214,19 +1249,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         // The fetch waits for that refresh to finish, then runs.
-        TryStartPendingAutoFetch(repository);
+        if (_isWindowActive) TryStartPendingAutoFetch(repository);
     }
 
     private void OnAutoRefreshTick(object? sender, EventArgs e)
     {
-        if (!_isWindowActive) return;
+        if (!IsWindowOnScreen) return;
 
         var repository = ActiveRepository;
         if (repository is null || !repository.HasRepository || repository.IsBusy) return;
 
         // A fetch that could not start on its own tick (an operation was running) goes first;
-        // it reloads the snapshot itself when it brings anything new.
-        if (TryStartPendingAutoFetch(repository)) return;
+        // it reloads the snapshot itself when it brings anything new. Only while GitCraft is in
+        // front: the fetch contacts the server.
+        if (_isWindowActive && TryStartPendingAutoFetch(repository)) return;
 
         if (!_settings.AutoRefreshEnabled) return;
 
